@@ -1,4 +1,4 @@
-.PHONY: check fmt cover
+.PHONY: check fmt cover benchmark-latency
 
 # Run every check. GitHub runs this same command on each push.
 # Prints only short step names, plus details when something fails.
@@ -24,3 +24,15 @@ cover:
 	@go tool cover -func=coverage.out | tail -1
 	@go tool cover -html=coverage.out -o coverage.html
 	@echo "Wrote coverage.html"
+
+# Latency under load: builds and starts the server, then k6 plays many games at once (see load/play.js).
+# Needs k6 (brew install k6) and a free port 8080. Prints latency percentiles at the end. Server log: bin/server.log.
+benchmark-latency:
+	@command -v k6 > /dev/null || { echo "k6 is not installed (brew install k6)"; exit 1; }
+	@if curl -s -o /dev/null localhost:8080; then echo "Port 8080 is in use. Stop the server running there first."; exit 1; fi
+	@go build -o bin/game ./cmd/game
+	@./bin/game 2> bin/server.log & pid=$$!; trap "kill $$pid" EXIT; \
+		until curl -s -o /dev/null localhost:8080; do \
+			kill -0 $$pid 2> /dev/null || { echo "Server did not start, see bin/server.log"; exit 1; }; sleep 0.1; \
+		done; \
+		k6 run load/play.js
