@@ -24,7 +24,7 @@ func TestSchedule(t *testing.T) {
 	}
 	c := NewCatalog()
 	for i, id := range schedule {
-		if _, ok, _ := c.Person(context.Background(), id); !ok {
+		if names, _ := c.Names(context.Background(), []domain.PersonID{id}); len(names) == 0 {
 			t.Errorf("puzzle %d: no person with ID %d", i+1, id)
 		}
 		if i > 0 && schedule[i-1] == id {
@@ -70,5 +70,12 @@ func TestAllNames(t *testing.T) {
 		if names[i].ID != p.ID || names[i].Name != p.Name {
 			t.Errorf("name %d is %d %q, want %d %q", i, names[i].ID, names[i].Name, p.ID, p.Name)
 		}
+	}
+}
+
+func TestNamesLeavesOutUnknownIDs(t *testing.T) {
+	names, err := NewCatalog().Names(context.Background(), []domain.PersonID{people[0].ID, 9999})
+	if err != nil || len(names) != 1 || names[0].ID != people[0].ID {
+		t.Fatalf("Names = %v, err = %v, want only person %d", names, err, people[0].ID)
 	}
 }

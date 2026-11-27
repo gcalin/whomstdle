@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/gcalin/whomstdle/internal/game/domain"
@@ -37,10 +38,6 @@ type Choices struct {
 	People    []PersonName // sorted by name: the order must not hint at the answer
 }
 
-func personName(p domain.Person) PersonName {
-	return PersonName{ID: p.ID, Name: p.Name, Aliases: p.Aliases}
-}
-
 // board builds what the player may see of game g for puzzle p.
 func (s *Service) board(ctx context.Context, p domain.Puzzle, g domain.Game) (Board, error) {
 	person, err := s.catalog.PersonFor(ctx, p)
@@ -51,13 +48,19 @@ func (s *Service) board(ctx context.Context, p domain.Puzzle, g domain.Game) (Bo
 	if b.HintUsed {
 		b.Asked--
 	}
-	for _, id := range g.Tried {
-		tried, _, err := s.catalog.Person(ctx, id) // a tried ID is always a known person
+	if len(g.Tried) > 0 {
+		names, err := s.catalog.Names(ctx, g.Tried)
 		if err != nil {
 			return Board{}, err
 		}
-		b.Tried = append(b.Tried, personName(tried))
+		// Names returns them in any order: put them in the order the guesses were made.
+		for _, id := range g.Tried {
+			if i := slices.IndexFunc(names, func(n PersonName) bool { return n.ID == id }); i >= 0 {
+				b.Tried = append(b.Tried, names[i])
+			}
+		}
 	}
+
 	shown := g.Asked
 	if g.Finished() {
 		shown = domain.Questions

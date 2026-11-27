@@ -55,29 +55,35 @@ func answers(a string) map[domain.Question]string {
 	return m
 }
 
-// fakeCatalog has two people. Puzzle 1 uses person 1 and puzzle 2 uses person 2.
+// fakeCatalog has three people. Puzzle 1 uses person 1 and puzzle 2 uses person 2. Person 3 is never a puzzle.
 type fakeCatalog struct{}
 
 var people = []domain.Person{
 	{ID: 1, Name: "Zed", Answers: answers("one")},
 	{ID: 2, Name: "Amy", Answers: answers("two")},
+	{ID: 3, Name: "Bob", Answers: answers("three")},
 }
 
-func (fakeCatalog) Person(_ context.Context, id domain.PersonID) (domain.Person, bool, error) {
-	for _, p := range people {
-		if p.ID == id {
-			return p, true, nil
+func (fakeCatalog) Names(_ context.Context, ids []domain.PersonID) ([]domain.PersonName, error) {
+	var r []domain.PersonName
+	for _, p := range slices.Backward(people) { // reversed on purpose: Names may return any order
+		if slices.Contains(ids, p.ID) {
+			r = append(r, personName(p))
 		}
 	}
-	return domain.Person{}, false, nil
+	return r, nil
 }
 
 func (fakeCatalog) AllNames(context.Context) ([]domain.PersonName, error) {
-	r := []domain.PersonName{}
+	var r []domain.PersonName
 	for _, p := range people {
 		r = append(r, personName(p))
 	}
 	return r, nil
+}
+
+func personName(p domain.Person) domain.PersonName {
+	return domain.PersonName{ID: p.ID, Name: p.Name, Aliases: p.Aliases}
 }
 
 func (fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, error) {
@@ -201,12 +207,24 @@ func TestMidnight(t *testing.T) {
 	}
 }
 
+func TestTriedInOrderGuessed(t *testing.T) {
+	at := day1
+	s, _ := newService(&at)
+	if _, err := s.Guess(ctx, "a", 1, 3); err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.Guess(ctx, "a", 1, 2)
+	if err != nil || len(b.Tried) != 2 || b.Tried[0].ID != 3 || b.Tried[1].ID != 2 {
+		t.Fatalf("Tried = %v, err = %v, want person 3 then 2", b.Tried, err)
+	}
+}
+
 func TestChoicesSorted(t *testing.T) {
 	at := day1
 	s, _ := newService(&at)
 	c, err := s.Choices(ctx)
-	if err != nil || len(c.People) != 2 || c.People[0].Name != "Amy" || c.People[1].Name != "Zed" {
-		t.Fatalf("Choices.People = %v, err = %v, want Amy then Zed", c.People, err)
+	if err != nil || len(c.People) != 3 || c.People[0].Name != "Amy" || c.People[1].Name != "Bob" || c.People[2].Name != "Zed" {
+		t.Fatalf("Choices.People = %v, err = %v, want Amy, Bob, Zed", c.People, err)
 	}
 	if !slices.Equal(c.Questions, domain.Questions) {
 		t.Errorf("Choices.Questions = %v", c.Questions)

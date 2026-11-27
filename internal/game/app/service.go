@@ -50,11 +50,11 @@ func (s *Service) Ask(ctx context.Context, player domain.PlayerID, p domain.Puzz
 
 // Guess records a guess of person id in the player's game for puzzle p and returns the new board.
 func (s *Service) Guess(ctx context.Context, player domain.PlayerID, p domain.Puzzle, id domain.PersonID) (Board, error) {
-	_, ok, err := s.catalog.Person(ctx, id)
+	known, err := s.catalog.Names(ctx, []domain.PersonID{id})
 	if err != nil {
 		return Board{}, fmt.Errorf("guess: %w", err)
 	}
-	if !ok {
+	if len(known) == 0 {
 		return Board{}, ErrUnknownPerson
 	}
 	if !domain.Open(p, s.now()) {

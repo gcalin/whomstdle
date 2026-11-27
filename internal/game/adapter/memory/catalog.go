@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 
 	"github.com/gcalin/whomstdle/internal/game/domain"
 )
@@ -15,13 +16,15 @@ type Catalog struct {
 // NewCatalog returns the built-in people and schedule.
 func NewCatalog() *Catalog { return &Catalog{people: people, schedule: schedule} }
 
-func (c *Catalog) Person(ctx context.Context, id domain.PersonID) (domain.Person, bool, error) {
+// Names returns the people with these IDs, without their answers. Unknown IDs are left out.
+func (c *Catalog) Names(ctx context.Context, ids []domain.PersonID) ([]domain.PersonName, error) {
+	r := []domain.PersonName{}
 	for _, p := range c.people {
-		if p.ID == id {
-			return p, true, nil
+		if slices.Contains(ids, p.ID) {
+			r = append(r, personName(p))
 		}
 	}
-	return domain.Person{}, false, nil
+	return r, nil
 }
 
 func personName(p domain.Person) domain.PersonName {
@@ -39,6 +42,10 @@ func (c *Catalog) AllNames(ctx context.Context) ([]domain.PersonName, error) {
 
 func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, error) {
 	id := c.schedule[int(p-1)%len(c.schedule)] // wraps if the schedule runs out; a test warns a week before
-	person, _, _ := c.Person(ctx, id)
-	return person, nil
+	for _, person := range c.people {
+		if person.ID == id {
+			return person, nil
+		}
+	}
+	return domain.Person{}, nil
 }
