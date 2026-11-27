@@ -15,6 +15,8 @@ func TestValid(t *testing.T) {
 	}
 }
 
+// If this fails, you renumbered a question. Stored games would then point to the
+// wrong questions. Undo the change.
 func TestQuestionNumbers(t *testing.T) {
 	tests := []struct {
 		q    Question

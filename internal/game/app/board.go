@@ -29,11 +29,7 @@ type Answer struct {
 }
 
 // PersonName is a person without their answers: safe to send to the page.
-type PersonName struct {
-	ID      domain.PersonID
-	Name    string
-	Aliases []string
-}
+type PersonName = domain.PersonName
 
 // Choices is what the page's search boxes offer.
 type Choices struct {

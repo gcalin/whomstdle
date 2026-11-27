@@ -10,6 +10,13 @@ type Person struct {
 	Answers map[Question]string
 }
 
+// PersonName is a person without their answers: safe to send to the page.
+type PersonName struct {
+	ID      PersonID
+	Name    string
+	Aliases []string
+}
+
 func (p *Person) Answer(q Question) string {
 	return p.Answers[q]
 }

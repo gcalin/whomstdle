@@ -19,6 +19,7 @@ type GameStore interface {
 // Catalog knows the people and which person each puzzle uses.
 type Catalog interface {
 	Person(ctx context.Context, id domain.PersonID) (p domain.Person, ok bool, err error)
-	People(ctx context.Context) ([]domain.Person, error)
+	// AllNames returns every person without their answers, in any order.
+	AllNames(ctx context.Context) ([]domain.PersonName, error)
 	PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, error)
 }

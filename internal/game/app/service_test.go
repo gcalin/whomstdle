@@ -72,8 +72,12 @@ func (fakeCatalog) Person(_ context.Context, id domain.PersonID) (domain.Person,
 	return domain.Person{}, false, nil
 }
 
-func (fakeCatalog) People(context.Context) ([]domain.Person, error) {
-	return slices.Clone(people), nil
+func (fakeCatalog) AllNames(context.Context) ([]domain.PersonName, error) {
+	r := []domain.PersonName{}
+	for _, p := range people {
+		r = append(r, personName(p))
+	}
+	return r, nil
 }
 
 func (fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, error) {

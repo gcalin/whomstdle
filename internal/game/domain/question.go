@@ -2,6 +2,8 @@ package domain
 
 type Question int
 
+// Question numbers are stored in the database and used in URLs. Never change or reuse one.
+// A new question gets the highest number plus 1.
 const (
 	Alive       Question = 0
 	Gender      Question = 1

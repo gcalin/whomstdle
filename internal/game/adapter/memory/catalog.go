@@ -2,7 +2,6 @@ package memory
 
 import (
 	"context"
-	"slices"
 
 	"github.com/gcalin/whomstdle/internal/game/domain"
 )
@@ -25,9 +24,17 @@ func (c *Catalog) Person(ctx context.Context, id domain.PersonID) (domain.Person
 	return domain.Person{}, false, nil
 }
 
-// People returns a copy of the list.
-func (c *Catalog) People(ctx context.Context) ([]domain.Person, error) {
-	return slices.Clone(c.people), nil
+func personName(p domain.Person) domain.PersonName {
+	return domain.PersonName{ID: p.ID, Name: p.Name, Aliases: p.Aliases}
+}
+
+// AllNames returns every person without their answers, in a new slice.
+func (c *Catalog) AllNames(ctx context.Context) ([]domain.PersonName, error) {
+	r := make([]domain.PersonName, 0, len(c.people))
+	for _, p := range c.people {
+		r = append(r, personName(p))
+	}
+	return r, nil
 }
 
 func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, error) {

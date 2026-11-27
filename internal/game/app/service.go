@@ -77,14 +77,11 @@ func (s *Service) GiveUp(ctx context.Context, player domain.PlayerID, p domain.P
 
 // Choices returns every question, and every person sorted by name.
 func (s *Service) Choices(ctx context.Context) (Choices, error) {
-	people, err := s.catalog.People(ctx)
+	allNames, err := s.catalog.AllNames(ctx)
 	if err != nil {
 		return Choices{}, fmt.Errorf("choices: %w", err)
 	}
-	c := Choices{Questions: slices.Clone(domain.Questions)}
-	for _, p := range people {
-		c.People = append(c.People, personName(p))
-	}
+	c := Choices{Questions: slices.Clone(domain.Questions), People: slices.Clone(allNames)}
 	slices.SortFunc(c.People, func(a, b PersonName) int { return strings.Compare(a.Name, b.Name) })
 	return c, nil
 }

@@ -57,3 +57,18 @@ func TestPersonForIgnoresOrder(t *testing.T) {
 		t.Errorf("adding a person changed puzzle 1 from %s to %s", before.Name, got.Name)
 	}
 }
+
+func TestAllNames(t *testing.T) {
+	names, err := NewCatalog().AllNames(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != len(people) {
+		t.Fatalf("got %d names, want %d", len(names), len(people))
+	}
+	for i, p := range people {
+		if names[i].ID != p.ID || names[i].Name != p.Name {
+			t.Errorf("name %d is %d %q, want %d %q", i, names[i].ID, names[i].Name, p.ID, p.Name)
+		}
+	}
+}
