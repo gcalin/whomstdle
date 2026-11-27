@@ -3,16 +3,16 @@ package domain
 type Question int
 
 const (
-	Alive Question = iota
-	Gender
-	Field
-	Continent
-	BirthDecade
-	ActiveEra
-	Languages
-	PublicRole
-	Awards
-	Hint
+	Alive       Question = 0
+	Gender      Question = 1
+	Field       Question = 2
+	Continent   Question = 3
+	BirthDecade Question = 4
+	ActiveEra   Question = 5
+	Languages   Question = 6
+	PublicRole  Question = 7
+	Awards      Question = 8
+	Hint        Question = 9
 )
 
 var Questions = []Question{Alive, Gender, Field, Continent, BirthDecade, ActiveEra, Languages, PublicRole, Awards, Hint}
