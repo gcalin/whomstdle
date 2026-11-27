@@ -38,12 +38,8 @@ type Choices struct {
 	People    []PersonName // sorted by name: the order must not hint at the answer
 }
 
-// board builds what the player may see of game g for puzzle p.
-func (s *Service) board(ctx context.Context, p domain.Puzzle, g domain.Game) (Board, error) {
-	person, err := s.catalog.PersonFor(ctx, p)
-	if err != nil {
-		return Board{}, err
-	}
+// board builds what the player may see of game g for puzzle p. person is the answer to p.
+func (s *Service) board(ctx context.Context, p domain.Puzzle, person domain.Person, g domain.Game) (Board, error) {
 	b := Board{Puzzle: p, Status: g.Status, Asked: len(g.Asked), HintUsed: g.HintUsed(), Score: g.Score()}
 	if b.HintUsed {
 		b.Asked--

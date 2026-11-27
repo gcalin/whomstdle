@@ -30,7 +30,11 @@ func (s *Service) Today(ctx context.Context, player domain.PlayerID) (Board, err
 	if err != nil {
 		return Board{}, fmt.Errorf("today: %w", err)
 	}
-	b, err := s.board(ctx, p, g)
+	person, err := s.catalog.PersonFor(ctx, p)
+	if err != nil {
+		return Board{}, fmt.Errorf("today: %w", err)
+	}
+	b, err := s.board(ctx, p, person, g)
 	if err != nil {
 		return Board{}, fmt.Errorf("today: %w", err)
 	}
@@ -45,7 +49,11 @@ func (s *Service) Ask(ctx context.Context, player domain.PlayerID, p domain.Puzz
 	if !domain.Open(p, s.now()) {
 		return Board{}, ErrClosed
 	}
-	return s.update(ctx, "ask", player, p, func(g *domain.Game) error { g.Ask(q); return nil })
+	person, err := s.catalog.PersonFor(ctx, p)
+	if err != nil {
+		return Board{}, fmt.Errorf("ask: %w", err)
+	}
+	return s.update(ctx, "ask", player, p, person, func(g *domain.Game) error { g.Ask(q); return nil })
 }
 
 // Guess records a guess of person id in the player's game for puzzle p and returns the new board.
@@ -64,7 +72,7 @@ func (s *Service) Guess(ctx context.Context, player domain.PlayerID, p domain.Pu
 	if err != nil {
 		return Board{}, fmt.Errorf("guess: %w", err)
 	}
-	return s.update(ctx, "guess", player, p, func(g *domain.Game) error { g.Guess(id, answer.ID); return nil })
+	return s.update(ctx, "guess", player, p, answer, func(g *domain.Game) error { g.Guess(id, answer.ID); return nil })
 }
 
 // GiveUp ends the player's game for puzzle p and returns the new board.
@@ -72,7 +80,11 @@ func (s *Service) GiveUp(ctx context.Context, player domain.PlayerID, p domain.P
 	if !domain.Open(p, s.now()) {
 		return Board{}, ErrClosed
 	}
-	return s.update(ctx, "give up", player, p, func(g *domain.Game) error { g.GiveUp(); return nil })
+	person, err := s.catalog.PersonFor(ctx, p)
+	if err != nil {
+		return Board{}, fmt.Errorf("give up: %w", err)
+	}
+	return s.update(ctx, "give up", player, p, person, func(g *domain.Game) error { g.GiveUp(); return nil })
 }
 
 // Choices returns every question, and every person sorted by name.
@@ -86,14 +98,14 @@ func (s *Service) Choices(ctx context.Context) (Choices, error) {
 	return c, nil
 }
 
-// update runs change on the player's game for puzzle p and returns the new board.
+// update runs change on the player's game for puzzle p and returns the new board. person is the answer to puzzle p.
 // Errors are wrapped with op, the name of the action.
-func (s *Service) update(ctx context.Context, op string, player domain.PlayerID, p domain.Puzzle, change func(*domain.Game) error) (Board, error) {
+func (s *Service) update(ctx context.Context, op string, player domain.PlayerID, p domain.Puzzle, person domain.Person, change func(*domain.Game) error) (Board, error) {
 	g, err := s.games.Update(ctx, player, p, change)
 	if err != nil {
 		return Board{}, fmt.Errorf("%s: %w", op, err)
 	}
-	b, err := s.board(ctx, p, g)
+	b, err := s.board(ctx, p, person, g)
 	if err != nil {
 		return Board{}, fmt.Errorf("%s: %w", op, err)
 	}

@@ -56,7 +56,11 @@ func answers(a string) map[domain.Question]string {
 }
 
 // fakeCatalog has three people. Puzzle 1 uses person 1 and puzzle 2 uses person 2. Person 3 is never a puzzle.
-type fakeCatalog struct{}
+// It counts the calls to each method in calls. When err is set, PersonFor returns it.
+type fakeCatalog struct {
+	calls map[string]int
+	err   error
+}
 
 var people = []domain.Person{
 	{ID: 1, Name: "Zed", Answers: answers("one")},
@@ -64,7 +68,8 @@ var people = []domain.Person{
 	{ID: 3, Name: "Bob", Answers: answers("three")},
 }
 
-func (fakeCatalog) Names(_ context.Context, ids []domain.PersonID) ([]domain.PersonName, error) {
+func (f *fakeCatalog) Names(_ context.Context, ids []domain.PersonID) ([]domain.PersonName, error) {
+	f.calls["Names"]++
 	var r []domain.PersonName
 	for _, p := range slices.Backward(people) { // reversed on purpose: Names may return any order
 		if slices.Contains(ids, p.ID) {
@@ -74,7 +79,8 @@ func (fakeCatalog) Names(_ context.Context, ids []domain.PersonID) ([]domain.Per
 	return r, nil
 }
 
-func (fakeCatalog) AllNames(context.Context) ([]domain.PersonName, error) {
+func (f *fakeCatalog) AllNames(context.Context) ([]domain.PersonName, error) {
+	f.calls["AllNames"]++
 	var r []domain.PersonName
 	for _, p := range people {
 		r = append(r, personName(p))
@@ -86,21 +92,26 @@ func personName(p domain.Person) domain.PersonName {
 	return domain.PersonName{ID: p.ID, Name: p.Name, Aliases: p.Aliases}
 }
 
-func (fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, error) {
+func (f *fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, error) {
+	f.calls["PersonFor"]++
+	if f.err != nil {
+		return domain.Person{}, f.err
+	}
 	return people[(p-1)%2], nil
 }
 
 // newService returns a Service with fakes, and a clock that reads *at.
-func newService(at *time.Time) (*Service, *fakeStore) {
+func newService(at *time.Time) (*Service, *fakeStore, *fakeCatalog) {
 	store := &fakeStore{games: map[gameKey]domain.Game{}}
-	return New(store, fakeCatalog{}, func() time.Time { return *at }), store
+	catalog := &fakeCatalog{calls: map[string]int{}}
+	return New(store, catalog, func() time.Time { return *at }), store, catalog
 }
 
 var day1 = domain.Start(1).Add(12 * time.Hour)
 
 func TestNameHiddenWhilePlaying(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	for _, q := range domain.Questions {
 		b, err := s.Ask(ctx, "a", 1, q)
 		if err != nil || b.Name != "" {
@@ -119,7 +130,7 @@ func TestNameHiddenWhilePlaying(t *testing.T) {
 
 func TestAnswersInOrderAsked(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	if _, err := s.Ask(ctx, "a", 1, domain.Field); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +147,7 @@ func TestAnswersInOrderAsked(t *testing.T) {
 
 func TestSecondsLeft(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	b, _ := s.Ask(ctx, "a", 1, domain.Alive)
 	if b.SecondsLeft != 0 {
 		t.Errorf("playing: SecondsLeft = %d, want 0", b.SecondsLeft)
@@ -149,7 +160,7 @@ func TestSecondsLeft(t *testing.T) {
 
 func TestHintNotCounted(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	var b Board
 	for _, q := range []domain.Question{domain.Alive, domain.Gender, domain.Field, domain.Continent, domain.BirthDecade, domain.Hint} {
 		b, _ = s.Ask(ctx, "a", 1, q)
@@ -161,7 +172,7 @@ func TestHintNotCounted(t *testing.T) {
 
 func TestTodayStoresNothing(t *testing.T) {
 	at := day1
-	s, store := newService(&at)
+	s, store, _ := newService(&at)
 	if b, err := s.Today(ctx, "a"); err != nil || b.Puzzle != 1 || store.updates != 0 {
 		t.Fatalf("Today: Puzzle = %d, err = %v, %d updates, want 1, nil, 0", b.Puzzle, err, store.updates)
 	}
@@ -169,7 +180,7 @@ func TestTodayStoresNothing(t *testing.T) {
 
 func TestRefused(t *testing.T) {
 	at := day1
-	s, store := newService(&at)
+	s, store, _ := newService(&at)
 	if _, err := s.Ask(ctx, "a", 1, 10); !errors.Is(err, ErrUnknownQuestion) {
 		t.Errorf("unknown question: err = %v", err)
 	}
@@ -192,7 +203,7 @@ func TestRefused(t *testing.T) {
 
 func TestMidnight(t *testing.T) {
 	at := domain.Start(2).Add(-2 * time.Minute)
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	if _, err := s.Ask(ctx, "a", 1, domain.Alive); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +220,7 @@ func TestMidnight(t *testing.T) {
 
 func TestTriedInOrderGuessed(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	if _, err := s.Guess(ctx, "a", 1, 3); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +232,7 @@ func TestTriedInOrderGuessed(t *testing.T) {
 
 func TestChoicesSorted(t *testing.T) {
 	at := day1
-	s, _ := newService(&at)
+	s, _, _ := newService(&at)
 	c, err := s.Choices(ctx)
 	if err != nil || len(c.People) != 3 || c.People[0].Name != "Amy" || c.People[1].Name != "Bob" || c.People[2].Name != "Zed" {
 		t.Fatalf("Choices.People = %v, err = %v, want Amy, Bob, Zed", c.People, err)
@@ -233,7 +244,7 @@ func TestChoicesSorted(t *testing.T) {
 
 func TestStoreErrors(t *testing.T) {
 	at := day1
-	s, store := newService(&at)
+	s, store, _ := newService(&at)
 	store.err = errors.New("boom")
 	_, askErr := s.Ask(ctx, "a", 1, domain.Alive)
 	_, guessErr := s.Guess(ctx, "a", 1, 1)
@@ -242,6 +253,66 @@ func TestStoreErrors(t *testing.T) {
 	for name, err := range map[string]error{"Ask": askErr, "Guess": guessErr, "GiveUp": giveUpErr, "Today": todayErr} {
 		if !errors.Is(err, store.err) {
 			t.Errorf("%s: err = %v, want the store's error", name, err)
+		}
+	}
+}
+
+func TestCatalogCalls(t *testing.T) {
+	at := day1
+	s, _, catalog := newService(&at)
+	check := func(name string, personFor, names, allNames int) {
+		t.Helper()
+		c := catalog.calls
+		if c["PersonFor"] != personFor || c["Names"] != names || c["AllNames"] != allNames {
+			t.Errorf("%s: calls = %v, want PersonFor %d, Names %d, AllNames %d", name, c, personFor, names, allNames)
+		}
+		clear(c)
+	}
+	if _, err := s.Guess(ctx, "a", 1, 3); err != nil { // one wrong guess
+		t.Fatal(err)
+	}
+	clear(catalog.calls)
+
+	if _, err := s.Today(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	check("Today", 1, 1, 0)
+	if _, err := s.Ask(ctx, "a", 1, domain.Alive); err != nil {
+		t.Fatal(err)
+	}
+	check("Ask", 1, 1, 0)
+	if _, err := s.Guess(ctx, "a", 1, 2); err != nil { // a second wrong guess
+		t.Fatal(err)
+	}
+	check("Guess", 1, 2, 0)
+	if _, err := s.Choices(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check("Choices", 0, 0, 1)
+
+	b, err := s.Today(ctx, "a")
+	if err != nil || len(b.Tried) != 2 {
+		t.Fatalf("Today: %d wrong guesses, err = %v, want 2 and nil", len(b.Tried), err)
+	}
+	check("Today with 2 wrong guesses", 1, 1, 0)
+	b, err = s.GiveUp(ctx, "a", 1)
+	if err != nil || b.Status != domain.GaveUp || b.Name == "" {
+		t.Fatalf("GiveUp: Status = %v, Name = %q, err = %v, want GaveUp, a name and nil", b.Status, b.Name, err)
+	}
+	check("GiveUp with 2 wrong guesses", 1, 1, 0)
+}
+
+func TestCatalogError(t *testing.T) {
+	at := day1
+	s, _, catalog := newService(&at)
+	catalog.err = errors.New("boom")
+	_, askErr := s.Ask(ctx, "a", 1, domain.Alive)
+	_, guessErr := s.Guess(ctx, "a", 1, 1)
+	_, giveUpErr := s.GiveUp(ctx, "a", 1)
+	_, todayErr := s.Today(ctx, "a")
+	for name, err := range map[string]error{"Ask": askErr, "Guess": guessErr, "GiveUp": giveUpErr, "Today": todayErr} {
+		if !errors.Is(err, catalog.err) {
+			t.Errorf("%s: err = %v, want the catalog's error", name, err)
 		}
 	}
 }
