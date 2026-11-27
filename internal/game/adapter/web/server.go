@@ -52,6 +52,9 @@ func replyError(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, "unknown person", http.StatusBadRequest)
 	case errors.Is(err, app.ErrClosed):
 		render(w, "ended.html", nil)
+	case errors.Is(err, app.ErrNoPuzzle):
+		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+		render(w, "nopuzzle.html", nil)
 	default:
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
 		http.Error(w, "internal error", http.StatusInternalServerError)

@@ -7,4 +7,5 @@ var (
 	ErrUnknownQuestion = errors.New("unknown question")
 	ErrUnknownPerson   = errors.New("unknown person")
 	ErrClosed          = errors.New("puzzle closed")
+	ErrNoPuzzle        = errors.New("no puzzle scheduled")
 )

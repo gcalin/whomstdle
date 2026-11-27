@@ -115,6 +115,7 @@ func TestErrors(t *testing.T) {
 		{app.ErrUnknownQuestion, http.StatusNotFound},
 		{app.ErrUnknownPerson, http.StatusBadRequest},
 		{app.ErrClosed, http.StatusOK},
+		{app.ErrNoPuzzle, http.StatusOK},
 		{errors.New("disk full"), http.StatusInternalServerError},
 	} {
 		rec := send(&fakeGame{err: c.err}, "POST", "/ask/1", url.Values{"puzzle": {"1"}})
@@ -124,6 +125,16 @@ func TestErrors(t *testing.T) {
 		if c.err == app.ErrClosed && !strings.Contains(rec.Body.String(), "This puzzle has ended") {
 			t.Errorf("closed: %q", rec.Body.String())
 		}
+		if c.err == app.ErrNoPuzzle && !strings.Contains(rec.Body.String(), "No puzzle today") {
+			t.Errorf("no puzzle: %q", rec.Body.String())
+		}
+	}
+}
+
+func TestNoPuzzleOnHomePage(t *testing.T) {
+	rec := send(&fakeGame{err: app.ErrNoPuzzle}, "GET", "/", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "No puzzle today") {
+		t.Errorf("GET /: got %d %q", rec.Code, rec.Body.String())
 	}
 }
 

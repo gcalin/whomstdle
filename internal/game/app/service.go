@@ -30,7 +30,7 @@ func (s *Service) Today(ctx context.Context, player domain.PlayerID) (Board, err
 	if err != nil {
 		return Board{}, fmt.Errorf("today: %w", err)
 	}
-	person, err := s.catalog.PersonFor(ctx, p)
+	person, err := s.personFor(ctx, p)
 	if err != nil {
 		return Board{}, fmt.Errorf("today: %w", err)
 	}
@@ -49,7 +49,7 @@ func (s *Service) Ask(ctx context.Context, player domain.PlayerID, p domain.Puzz
 	if !domain.Open(p, s.now()) {
 		return Board{}, ErrClosed
 	}
-	person, err := s.catalog.PersonFor(ctx, p)
+	person, err := s.personFor(ctx, p)
 	if err != nil {
 		return Board{}, fmt.Errorf("ask: %w", err)
 	}
@@ -68,7 +68,7 @@ func (s *Service) Guess(ctx context.Context, player domain.PlayerID, p domain.Pu
 	if !domain.Open(p, s.now()) {
 		return Board{}, ErrClosed
 	}
-	answer, err := s.catalog.PersonFor(ctx, p)
+	answer, err := s.personFor(ctx, p)
 	if err != nil {
 		return Board{}, fmt.Errorf("guess: %w", err)
 	}
@@ -80,7 +80,7 @@ func (s *Service) GiveUp(ctx context.Context, player domain.PlayerID, p domain.P
 	if !domain.Open(p, s.now()) {
 		return Board{}, ErrClosed
 	}
-	person, err := s.catalog.PersonFor(ctx, p)
+	person, err := s.personFor(ctx, p)
 	if err != nil {
 		return Board{}, fmt.Errorf("give up: %w", err)
 	}
@@ -110,4 +110,16 @@ func (s *Service) update(ctx context.Context, op string, player domain.PlayerID,
 		return Board{}, fmt.Errorf("%s: %w", op, err)
 	}
 	return b, nil
+}
+
+// personFor returns the person for puzzle p, or ErrNoPuzzle when none is scheduled.
+func (s *Service) personFor(ctx context.Context, p domain.Puzzle) (domain.Person, error) {
+	person, ok, err := s.catalog.PersonFor(ctx, p)
+	if err != nil {
+		return domain.Person{}, err
+	}
+	if !ok {
+		return domain.Person{}, fmt.Errorf("puzzle %d: %w", p, ErrNoPuzzle)
+	}
+	return person, nil
 }

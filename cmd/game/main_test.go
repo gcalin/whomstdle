@@ -27,7 +27,7 @@ func guessForm(person string) url.Values { return url.Values{"person": {person},
 // answerPerson returns the person for puzzle 1.
 func answerPerson(t *testing.T) domain.Person {
 	t.Helper()
-	p, err := memory.NewCatalog().PersonFor(context.Background(), 1)
+	p, _, err := memory.NewCatalog().PersonFor(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}

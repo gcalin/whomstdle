@@ -58,8 +58,9 @@ func answers(a string) map[domain.Question]string {
 // fakeCatalog has three people. Puzzle 1 uses person 1 and puzzle 2 uses person 2. Person 3 is never a puzzle.
 // It counts the calls to each method in calls. When err is set, PersonFor returns it.
 type fakeCatalog struct {
-	calls map[string]int
-	err   error
+	calls    map[string]int
+	err      error
+	noPuzzle domain.Puzzle // PersonFor returns ok == false for this puzzle
 }
 
 var people = []domain.Person{
@@ -92,12 +93,15 @@ func personName(p domain.Person) domain.PersonName {
 	return domain.PersonName{ID: p.ID, Name: p.Name, Aliases: p.Aliases}
 }
 
-func (f *fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, error) {
+func (f *fakeCatalog) PersonFor(_ context.Context, p domain.Puzzle) (domain.Person, bool, error) {
 	f.calls["PersonFor"]++
 	if f.err != nil {
-		return domain.Person{}, f.err
+		return domain.Person{}, false, f.err
 	}
-	return people[(p-1)%2], nil
+	if p == f.noPuzzle {
+		return domain.Person{}, false, nil
+	}
+	return people[(p-1)%2], true, nil
 }
 
 // newService returns a Service with fakes, and a clock that reads *at.
@@ -314,5 +318,23 @@ func TestCatalogError(t *testing.T) {
 		if !errors.Is(err, catalog.err) {
 			t.Errorf("%s: err = %v, want the catalog's error", name, err)
 		}
+	}
+}
+
+func TestNoPuzzle(t *testing.T) {
+	at := day1
+	s, store, catalog := newService(&at)
+	catalog.noPuzzle = 1
+	_, errToday := s.Today(ctx, "a")
+	_, errAsk := s.Ask(ctx, "a", 1, domain.Questions[0])
+	_, errGuess := s.Guess(ctx, "a", 1, 1)
+	_, errGiveUp := s.GiveUp(ctx, "a", 1)
+	for i, err := range []error{errToday, errAsk, errGuess, errGiveUp} {
+		if !errors.Is(err, ErrNoPuzzle) {
+			t.Errorf("use case %d: err = %v, want ErrNoPuzzle", i, err)
+		}
+	}
+	if len(store.games) != 0 {
+		t.Errorf("store has %d games, want none", len(store.games))
 	}
 }

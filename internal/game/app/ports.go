@@ -23,5 +23,6 @@ type Catalog interface {
 	Names(ctx context.Context, ids []domain.PersonID) ([]domain.PersonName, error)
 	// AllNames returns every person without their answers, in any order.
 	AllNames(ctx context.Context) ([]domain.PersonName, error)
-	PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, error)
+	// PersonFor returns the person for puzzle p. ok is false when p has no person scheduled.
+	PersonFor(ctx context.Context, p domain.Puzzle) (person domain.Person, ok bool, err error)
 }

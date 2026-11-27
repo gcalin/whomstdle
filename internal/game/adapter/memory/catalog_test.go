@@ -51,9 +51,9 @@ func TestEveryPersonAnswersEveryQuestion(t *testing.T) {
 
 func TestPersonForIgnoresOrder(t *testing.T) {
 	ctx := context.Background()
-	before, _ := NewCatalog().PersonFor(ctx, 1)
+	before, _, _ := NewCatalog().PersonFor(ctx, 1)
 	c := &Catalog{people: append([]domain.Person{{ID: 99, Name: "New"}}, people...), schedule: schedule}
-	if got, _ := c.PersonFor(ctx, 1); got.Name != before.Name {
+	if got, _, _ := c.PersonFor(ctx, 1); got.Name != before.Name {
 		t.Errorf("adding a person changed puzzle 1 from %s to %s", before.Name, got.Name)
 	}
 }

@@ -40,12 +40,12 @@ func (c *Catalog) AllNames(ctx context.Context) ([]domain.PersonName, error) {
 	return r, nil
 }
 
-func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, error) {
+func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person, bool, error) {
 	id := c.schedule[int(p-1)%len(c.schedule)] // wraps if the schedule runs out; a test warns a week before
 	for _, person := range c.people {
 		if person.ID == id {
-			return person, nil
+			return person, true, nil
 		}
 	}
-	return domain.Person{}, nil
+	return domain.Person{}, true, nil
 }
