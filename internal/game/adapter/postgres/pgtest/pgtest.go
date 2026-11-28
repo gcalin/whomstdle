@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/gcalin/whomstdle/internal/game/adapter/postgres/migrations"
+	"github.com/gcalin/whomstdle/internal/game/domain"
 )
 
 const prefix = "whomstdle_test_"
@@ -100,6 +101,35 @@ func dropOldDatabases(ctx context.Context, t *testing.T, admin *pgx.Conn) {
 		seconds, err := strconv.ParseInt(unix, 10, 64)
 		if err == nil && seconds < oneHourAgo {
 			_, _ = admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		}
+	}
+}
+
+// AddPerson inserts p with all its answer columns and its hints.
+func AddPerson(t *testing.T, pool *pgxpool.Pool, p domain.Person) {
+	t.Helper()
+	a := p.Answers
+	if p.Aliases == nil {
+		p.Aliases = []string{} // nil would be stored as NULL, which the table refuses
+	}
+	_, err := pool.Exec(context.Background(), `INSERT INTO people
+		(id, name, aliases, alive, gender, field, country, birth_decade, active_era, languages, public_role, awards, hints)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+		p.ID, p.Name, p.Aliases,
+		a[domain.Alive], a[domain.Gender], a[domain.Field], a[domain.Country], a[domain.BirthDecade],
+		a[domain.ActiveEra], a[domain.Languages], a[domain.PublicRole], a[domain.Awards], p.Hints)
+	if err != nil {
+		t.Fatalf("pgtest: add person: %v", err)
+	}
+}
+
+// Schedule makes ids[0] the person for puzzle 1, ids[1] for puzzle 2, and so on.
+func Schedule(t *testing.T, pool *pgxpool.Pool, ids ...domain.PersonID) {
+	t.Helper()
+	for i, id := range ids {
+		_, err := pool.Exec(context.Background(), "INSERT INTO puzzles (number, person_id) VALUES ($1, $2)", i+1, id)
+		if err != nil {
+			t.Fatalf("pgtest: schedule: %v", err)
 		}
 	}
 }
