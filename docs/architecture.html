@@ -1,0 +1,557 @@
+<title>Whomstdle Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column; each layer has its own colour, reused in every diagram, chip and card. */
+:root {
+  --bg: #f6f7fb; --panel: #ffffff; --fg: #1b2030; --muted: #5d6478; --line: #dde1ec; --soft: #eceff6;
+  --accent: #2f4fd8;
+  --l-browser: #64708a; --l-cmd: #8a6d3b; --l-web: #2f6fd8; --l-app: #8a3fc4; --l-domain: #c2410c; --l-memory: #0f8a72;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12151f; --panel: #1a1e2b; --fg: #e7e9f2; --muted: #9aa1b8; --line: #2c3245; --soft: #232838;
+  --accent: #8ea2ff;
+  --l-browser: #9aa5bf; --l-cmd: #d1ad6b; --l-web: #6ea2ff; --l-app: #c58cf0; --l-domain: #fb8a52; --l-memory: #3fcfae;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12151f; --panel: #1a1e2b; --fg: #e7e9f2; --muted: #9aa1b8; --line: #2c3245; --soft: #232838;
+  --accent: #8ea2ff;
+  --l-browser: #9aa5bf; --l-cmd: #d1ad6b; --l-web: #6ea2ff; --l-app: #c58cf0; --l-domain: #fb8a52; --l-memory: #3fcfae;
+  color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 17px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 0 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.7rem; font-weight: 800; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--soft); padding: 0.05em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* top nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+nav.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+nav.top .in { max-width: 980px; margin: 0 auto; display: flex; gap: 0.25rem 1.1rem; flex-wrap: wrap; padding-block: 0.6rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); font-size: 0.92rem; }
+nav.top a { color: var(--muted); text-decoration: none; font-weight: 600; }
+nav.top a:hover { color: var(--fg); }
+
+header.intro { display: grid; gap: 1rem; padding-block: 2.5rem 1.5rem; }
+.eyebrow { font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+
+section { display: grid; gap: 1.1rem; padding-block: 2.5rem 0.5rem; scroll-margin-top: 3.5rem; }
+.sec-head { display: grid; gap: 0.4rem; }
+.callout { background: var(--soft); border-radius: 10px; padding: 0.9rem 1.1rem; display: grid; gap: 0.4rem; }
+.callout b { font-family: var(--display); }
+
+/* layer chip */
+.chip { display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.78rem; font-weight: 700; padding: 0.1em 0.6em; border-radius: 999px; border: 1.5px solid var(--c); color: var(--c); white-space: nowrap; }
+.chip::before { content: ""; width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--c); }
+
+/* diagram */
+.diagram { border: 2px dashed var(--l-cmd); border-radius: 14px; padding: 2.1rem 1rem 1rem; position: relative; display: grid; gap: 0.35rem; background: var(--panel); }
+.diagram .frame-label { position: absolute; top: 0.45rem; left: 0.8rem; font-size: 0.8rem; color: var(--l-cmd); font-weight: 700; background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--body); }
+.dg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr); gap: 0.5rem; align-items: center; }
+.dg-box { --c: var(--muted); border: 2px solid var(--c); border-radius: 10px; padding: 0.65rem 0.85rem; background: var(--panel); text-align: left; font: inherit; color: var(--fg); cursor: pointer; display: grid; gap: 0.1rem; transition: background 0.15s, transform 0.15s, opacity 0.2s; width: 100%; }
+.dg-box .nm { font-family: var(--display); font-weight: 600; color: var(--c); font-size: 1.05rem; }
+.dg-box .dir { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.dg-box:hover { background: color-mix(in srgb, var(--c) 8%, var(--panel)); }
+.dg-box.on { background: color-mix(in srgb, var(--c) 14%, var(--panel)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); }
+.diagram.tracing .dg-box:not(.on) { opacity: 0.38; }
+.dg-arrow { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 0.5rem; padding-left: 1.2rem; }
+.dg-arrow .ar { font-size: 1.1rem; color: var(--fg); }
+.dg-port { font-size: 0.75rem; color: var(--muted); text-align: center; line-height: 1.3; }
+.dg-port .ar { display: block; font-size: 1.2rem; color: var(--fg); }
+.dg-port code { font-size: 0.72rem; }
+
+/* layer explorer */
+.explorer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.2rem; align-items: start; }
+.detail { --c: var(--muted); background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 12px; padding: 1.2rem 1.3rem; display: grid; gap: 0.9rem; min-width: 0; }
+.detail h3 { color: var(--c); font-size: 1.4rem; }
+.detail dl { margin: 0; display: grid; gap: 0.75rem; }
+.detail dt { font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.detail dd { margin: 0.15rem 0 0; }
+.detail ul { margin: 0.2rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.15rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+.tag { font-family: var(--mono); font-size: 0.78rem; background: var(--soft); border-radius: 5px; padding: 0.1em 0.45em; border: 0; color: var(--fg); cursor: pointer; }
+.tag:hover { background: color-mix(in srgb, var(--c) 18%, var(--soft)); }
+.tag.plain { cursor: default; }
+
+/* walkthrough */
+.req-pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.req-pick button { font: 600 0.92rem var(--body); border: 1.5px solid var(--line); background: var(--panel); color: var(--fg); padding: 0.45rem 0.85rem; border-radius: 8px; cursor: pointer; display: grid; text-align: left; }
+.req-pick button span { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); font-weight: 400; }
+.req-pick button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.walk { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1.2rem; align-items: start; }
+.step { --c: var(--muted); background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 12px; padding: 1.1rem 1.25rem; display: grid; gap: 0.7rem; min-width: 0; }
+.step .count { font-size: 0.8rem; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.step .where { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+.step pre { margin: 0; background: var(--soft); border-radius: 8px; padding: 0.7rem 0.85rem; overflow-x: auto; font: 0.8rem/1.5 var(--mono); }
+.step-nav { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.btn { font: 600 0.95rem var(--body); padding: 0.45rem 1rem; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--accent); color: var(--panel); cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.dots { display: flex; gap: 4px; flex-wrap: wrap; margin-left: auto; }
+.dots button { width: 22px; height: 8px; border-radius: 4px; border: 0; padding: 0; background: var(--line); cursor: pointer; }
+.dots button.on { background: var(--c, var(--accent)); }
+.steplist { margin: 0; padding-left: 1.4rem; display: grid; gap: 0.2rem; font-size: 0.93rem; color: var(--muted); }
+.steplist li.on { color: var(--fg); font-weight: 600; }
+.steplist button { all: unset; cursor: pointer; }
+.steplist button:focus-visible { outline: 2px solid var(--accent); }
+
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.scroll { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+
+/* tree */
+.tree { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; overflow-x: auto; font: 0.86rem/1.9 var(--mono); }
+.tree .row { display: flex; gap: 0.8rem; align-items: baseline; white-space: nowrap; }
+.tree .row .note { font-family: var(--body); color: var(--muted); font-size: 0.88rem; }
+.tree .row .chip { font-family: var(--body); }
+
+/* structs */
+.filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.filters button { --c: var(--muted); font: 600 0.85rem var(--body); padding: 0.3rem 0.75rem; border-radius: 999px; border: 1.5px solid var(--c); background: var(--panel); color: var(--c); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--c); color: var(--panel); }
+.structs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 0.9rem; align-items: start; }
+.st { --c: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.95rem 1.05rem; display: grid; gap: 0.5rem; min-width: 0; scroll-margin-top: 4rem; }
+.st.flash { box-shadow: 0 0 0 3px var(--c); }
+.st-head { display: flex; justify-content: space-between; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; }
+.st-name { font-family: var(--mono); font-weight: 600; font-size: 0.98rem; overflow-wrap: anywhere; }
+.st-kind { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; }
+.st p { font-size: 0.93rem; }
+.st .file { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+.fields { margin: 0; padding: 0.5rem 0.7rem; background: var(--soft); border-radius: 8px; font: 0.76rem/1.6 var(--mono); overflow-x: auto; white-space: pre; }
+
+.shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+.shape { --c: var(--muted); border: 2px solid var(--c); border-radius: 10px; padding: 0.7rem 0.85rem; background: var(--panel); display: grid; gap: 0.25rem; font-size: 0.92rem; min-width: 0; }
+.shape b { font-family: var(--mono); color: var(--c); font-size: 0.92rem; }
+
+.gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0.8rem 1.6rem; margin: 0; }
+.gloss div { display: grid; gap: 0.15rem; }
+.gloss dt { font-family: var(--display); font-weight: 600; }
+.gloss dd { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; display: grid; gap: 0.3rem; }
+
+@media (max-width: 760px) {
+  .explorer, .walk { grid-template-columns: minmax(0, 1fr); }
+  .shapes { grid-template-columns: minmax(0, 1fr); }
+  .dg-row { grid-template-columns: minmax(0, 1fr); }
+  .dg-port .ar { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+
+<nav class="top"><div class="in">
+  <a href="#layers">1 · Layers</a>
+  <a href="#request">2 · Follow a request</a>
+  <a href="#folders">3 · Folders</a>
+  <a href="#structs">4 · Structs</a>
+  <a href="#words">Words to know</a>
+</div></nav>
+
+<div class="wrap">
+<header class="intro">
+  <div class="eyebrow">whomstdle · how the code is organised</div>
+  <h1>Whomstdle Architecture</h1>
+  <p class="lede">Whomstdle is a daily guessing game: each day there is one secret person, and the player asks questions and makes guesses until they find out who it is. This page shows how the Go code is split into layers, and what happens inside the server when the player clicks something.</p>
+  <div class="callout">
+    <b>The one rule to remember</b>
+    <p>Each layer only knows about the layers <em>below</em> it in the picture. The game rules (domain) sit at the centre and know nothing about the web or storage. The web and the storage are “adapters” on the outside. They can be swapped, for example memory for a database, without touching the rules.</p>
+  </div>
+</header>
+
+<!-- 1. LAYERS -->
+<section id="layers">
+  <div class="sec-head">
+    <div class="eyebrow">Part 1</div>
+    <h2>The layers</h2>
+    <p>Click a box to see what that layer is for, which folder it lives in, and which structs belong to it. The dashed frame is <code>cmd/game</code>: it builds every piece and connects them when the server starts.</p>
+  </div>
+  <div class="explorer">
+    <div id="diagram1"></div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- 2. REQUEST -->
+<section id="request">
+  <div class="sec-head">
+    <div class="eyebrow">Part 2</div>
+    <h2>Follow a request</h2>
+    <p>Pick something the player does, then step through it. The picture lights up the layer that is working at each step. The examples use puzzle 4, question 3 (“Which continent are they from?”) and person 3.</p>
+  </div>
+  <div class="req-pick" id="reqpick" role="group" aria-label="Choose a request"></div>
+  <div class="walk">
+    <div style="display:grid; gap:1rem; min-width:0">
+      <div id="diagram2"></div>
+      <ol class="steplist" id="steplist"></ol>
+    </div>
+    <div style="display:grid; gap:0.8rem; min-width:0">
+      <div class="step" id="step" aria-live="polite"></div>
+      <div class="step-nav">
+        <button class="btn ghost" id="prev" type="button">← Back</button>
+        <button class="btn" id="next" type="button">Next step →</button>
+        <div class="dots" id="dots"></div>
+      </div>
+    </div>
+  </div>
+  <h3 style="margin-top:1rem">When something goes wrong</h3>
+  <p>The app layer returns a named error. The web layer turns each one into a reply in <code>replyError</code> (<code>adapter/web/server.go</code>). The app never knows about HTTP status codes.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Error from app</th><th>When</th><th>What the player gets</th></tr></thead>
+    <tbody>
+      <tr><td><code>ErrUnknownQuestion</code></td><td>Question number is not 0–9</td><td>404 Not Found</td></tr>
+      <tr><td><code>ErrUnknownPerson</code></td><td>Guessed a person ID that does not exist</td><td>400 “unknown person”</td></tr>
+      <tr><td><code>ErrClosed</code></td><td>The puzzle is over (and the grace hour has passed)</td><td><code>ended.html</code>: “this puzzle has ended”</td></tr>
+      <tr><td><code>ErrNoPuzzle</code></td><td>No person is scheduled for this puzzle</td><td><code>nopuzzle.html</code></td></tr>
+      <tr><td>any other error</td><td>Storage failed, a bug</td><td>500 “internal error”, and the error is logged</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 3. FOLDERS -->
+<section id="folders">
+  <div class="sec-head">
+    <div class="eyebrow">Part 3</div>
+    <h2>Which folder is which layer</h2>
+    <p>Everything under <code>internal/</code> can only be imported by code in this repository. Test files (<code>*_test.go</code>) sit next to the code they test and are left out here.</p>
+  </div>
+  <div class="tree" id="tree"></div>
+  <h3 style="margin-top:0.6rem">Who may import whom</h3>
+  <p>Go refuses import cycles, so these arrows can only point one way. The memory adapter does <em>not</em> import <code>app</code>: it fits the <code>app</code> interfaces just by having the right methods.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Package</th><th>Imports from this repo</th><th>Imported by</th></tr></thead>
+    <tbody id="imports"></tbody>
+  </table></div>
+</section>
+
+<!-- 4. STRUCTS -->
+<section id="structs">
+  <div class="sec-head">
+    <div class="eyebrow">Part 4</div>
+    <h2>Every struct and type, by layer</h2>
+    <p>Lower-case names (like <code>server</code>) are private to their package. Capitalised names (like <code>Board</code>) can be used by other packages.</p>
+  </div>
+  <div class="callout">
+    <b>One game, three shapes</b>
+    <p>The same game is shaped three times on its way to the screen. Each layer keeps only what the next one needs.</p>
+    <div class="shapes">
+      <div class="shape" style="--c:var(--l-domain)"><b>domain.Game</b>The full record: questions asked, wrong guesses, status. Used for the rules and for saving.</div>
+      <div class="shape" style="--c:var(--l-app)"><b>app.Board</b>What the player may see. The answers are filled in, the score is worked out, and the secret name stays empty while playing.</div>
+      <div class="shape" style="--c:var(--l-web)"><b>web.playView</b>Ready to draw: newest answer first, texts like “2 more questions”, the score line.</div>
+    </div>
+  </div>
+  <div class="filters" id="filters" role="group" aria-label="Filter by layer"></div>
+  <div class="structs" id="structlist"></div>
+</section>
+
+<!-- WORDS -->
+<section id="words">
+  <div class="sec-head">
+    <div class="eyebrow">Glossary</div>
+    <h2>Words to know</h2>
+  </div>
+  <dl class="gloss">
+    <div><dt>Layer</dt><dd>A group of code with one job. Here each layer is one Go package (one folder).</dd></div>
+    <div><dt>Domain</dt><dd>The rules of the game itself: scoring, when the hint unlocks, which puzzle it is today. Pure Go, no web, no storage.</dd></div>
+    <div><dt>Use case</dt><dd>One thing a user can do, such as “ask a question”. Each use case is one method on <code>app.Service</code>.</dd></div>
+    <div><dt>Interface</dt><dd>A Go type that lists methods. Any struct with those methods fits it automatically, without saying so.</dd></div>
+    <div><dt>Port</dt><dd>An interface that a layer uses to talk to the outside. <code>app.GameStore</code>, <code>app.Catalog</code> and <code>web.Game</code> are ports. They live in <code>ports.go</code> files.</dd></div>
+    <div><dt>Adapter</dt><dd>Code that connects a port to a real technology: HTTP and HTML (web), or Go maps (memory). Lives under <code>adapter/</code>.</dd></div>
+    <div><dt>Wiring</dt><dd>Creating the real objects and handing them to each other. Done once, in <code>cmd/game/main.go</code>.</dd></div>
+    <div><dt>htmx</dt><dd>A small browser library. A button with <code>hx-post</code> sends a request and puts the HTML reply into the page, without writing JavaScript fetch code.</dd></div>
+    <div><dt>Fragment</dt><dd>A piece of HTML, not a whole page. <code>play.html</code> is a fragment for the game area.</dd></div>
+    <div><dt><code>ctx</code> (context)</dt><dd>Passed through every call. It carries the request’s deadline, so a slow database call can be stopped when the player leaves.</dd></div>
+    <div><dt>Atomic</dt><dd>Done as one step that cannot be interrupted halfway. <code>GameStore.Update</code> is atomic, so two fast clicks never lose a question.</dd></div>
+    <div><dt>Grace hour</dt><dd>For one hour after midnight UTC, yesterday’s puzzle still accepts clicks, so a game started at 23:59 can still finish.</dd></div>
+  </dl>
+</section>
+
+<footer>
+  <div>This page describes the code at commit <code>8381ddf</code> (28 Nov 2026). Its source is <code>docs/architecture.html</code> in the repository. Update it when a layer, route or struct changes.</div>
+</footer>
+</div>
+
+<script>
+const LAYERS = {
+  browser: {
+    name: "Browser page", color: "--l-browser", dir: "internal/game/adapter/web/templates/",
+    purpose: "What the player sees. The HTML is made on the server from Go templates. In the browser, htmx sends a request when a button is clicked and puts the HTML reply into the page. A small script filters questions and names as the player types, using a list sent once inside the page.",
+    files: ["index.html — the whole page; includes play.html", "play.html — the game area (questions, guesses, result card)", "ended.html — shown when the puzzle is over", "nopuzzle.html — shown when no person is scheduled"],
+    structs: [], other: ["htmx 2.0.11 (from unpkg)", "hx-vals sends the puzzle number with every click"],
+    note: "Strictly, the templates belong to the web adapter (the folder is inside it). They are shown on their own because this part runs in the player’s browser, not on the server."
+  },
+  cmd: {
+    name: "Start-up (wiring)", color: "--l-cmd", dir: "cmd/game/",
+    purpose: "Starts the program. It creates the memory storage, hands it to the app, hands the app to the web adapter, and listens on port 8080. It is the only code that knows every layer, and it contains no game logic.",
+    files: ["main.go — main() and newHandler()"],
+    structs: [], other: ["newHandler(now) — tests call it with a fixed clock", "main() — http.ListenAndServe(\":8080\", …)"],
+    code: "web.NewHandler(\n  app.New(memory.NewGames(), memory.NewCatalog(), now),\n)"
+  },
+  web: {
+    name: "Web adapter", color: "--l-web", dir: "internal/game/adapter/web/",
+    purpose: "Turns HTTP into calls to the game, and turns the results back into HTML. It knows about URLs, cookies, form values, status codes and templates. It contains no game rules: it never decides whether a guess is right.",
+    files: ["server.go — the routes (GET /, POST /ask/{id}, POST /guess, POST /giveup) and error replies", "cookie.go — reads or creates the player cookie", "views.go — view structs the templates draw", "ports.go — the Game interface this layer needs"],
+    structs: ["server", "pageView", "playView", "answerView", "searchData", "questionData", "personData"],
+    interfaces: ["Game"], other: ["NewHandler", "playerID", "render", "replyError", "replyPlay", "parsePuzzle", "newPlayView", "newSearchData"]
+  },
+  app: {
+    name: "App (use cases)", color: "--l-app", dir: "internal/game/app/",
+    purpose: "One method for each thing a player can do: Today, Ask, Guess, GiveUp, Choices. Each one checks the request is allowed (real question, puzzle still open), loads and saves through its ports, lets the domain apply the rules, and builds a Board: the part of the game the player is allowed to see.",
+    files: ["service.go — Service and the use cases", "board.go — Board, Answer, Choices and how a Board is built", "ports.go — GameStore and Catalog interfaces", "errors.go — ErrUnknownQuestion, ErrUnknownPerson, ErrClosed, ErrNoPuzzle"],
+    structs: ["Service", "Board", "Answer", "Choices"],
+    interfaces: ["GameStore", "Catalog"], other: ["PersonName (another name for domain.PersonName)"]
+  },
+  domain: {
+    name: "Domain (game rules)", color: "--l-domain", dir: "internal/game/domain/",
+    purpose: "The rules of the game in plain Go: how scoring works, when the hint unlocks, what a right or wrong guess does, which puzzle number it is at a given time. It has no HTTP, no storage and no clock of its own (the time is passed in), so it is easy to test. Every other layer uses its types.",
+    files: ["game.go — Game, Status, the rules (Ask, Guess, GiveUp, Score)", "person.go — Person, PersonName, PersonID", "puzzle.go — Puzzle, Current, Open, Start, the grace hour", "question.go — the 10 questions, their text and aliases", "player.go — PlayerID"],
+    structs: ["Game", "Person", "PersonName"],
+    types: ["Status", "Question", "Puzzle", "PersonID", "PlayerID"], other: ["HintAfter = 5", "HintCost = 3", "Grace = 1 hour"]
+  },
+  memory: {
+    name: "Memory adapter (storage)", color: "--l-memory", dir: "internal/game/adapter/memory/",
+    purpose: "Stores data in Go maps and slices, so everything is lost when the server restarts. It fits the app’s GameStore and Catalog interfaces. A database adapter with the same methods could replace it, and the app and domain would not change.",
+    files: ["games.go — Games: every player’s games, safe for many requests at once", "catalog.go — Catalog: look up people and today’s person", "people.go — the built-in list of people and their answers", "schedule.go — which person each puzzle uses"],
+    structs: ["Games", "gameKey", "Catalog"], other: ["NewGames", "NewCatalog"]
+  }
+};
+
+/* ---------- diagram ---------- */
+function box(id) {
+  const L = LAYERS[id];
+  return `<button type="button" class="dg-box" data-layer="${id}" style="--c:var(${L.color})"><span class="nm">${L.name}</span><span class="dir">${L.dir}</span></button>`;
+}
+function diagram(el) {
+  el.innerHTML = `<div class="diagram">
+    <button type="button" class="frame-label" data-layer="cmd">cmd/game · builds and connects everything ↗</button>
+    ${box("browser")}
+    <div class="dg-arrow"><span class="ar">⇅</span> HTTP request down, HTML reply up</div>
+    ${box("web")}
+    <div class="dg-arrow"><span class="ar">↓</span> calls through the <code>web.Game</code> interface</div>
+    <div class="dg-row">
+      ${box("app")}
+      <div class="dg-port"><span class="ar">⇄</span><code>GameStore</code><br><code>Catalog</code></div>
+      ${box("memory")}
+    </div>
+    <div class="dg-arrow"><span class="ar">↓</span> uses the rules and types</div>
+    ${box("domain")}
+  </div>`;
+}
+function highlight(el, id) {
+  el.querySelectorAll(".dg-box").forEach(b => b.classList.toggle("on", b.dataset.layer === id));
+  const d = el.querySelector(".diagram");
+  d.style.borderStyle = id === "cmd" ? "solid" : "dashed";
+}
+
+/* ---------- part 1: explorer ---------- */
+const d1 = document.getElementById("diagram1");
+diagram(d1);
+function tags(list, link) {
+  return `<div class="tags">${list.map(t => link ? `<button type="button" class="tag" data-struct="${t}">${t}</button>` : `<span class="tag plain">${t}</span>`).join("")}</div>`;
+}
+function showLayer(id) {
+  const L = LAYERS[id];
+  highlight(d1, id);
+  const el = document.getElementById("detail");
+  el.style.setProperty("--c", `var(${L.color})`);
+  el.innerHTML = `<h3>${L.name}</h3>
+    <dl>
+      <div><dt>Purpose</dt><dd>${L.purpose}</dd></div>
+      <div><dt>Folder</dt><dd><code>${L.dir}</code></dd></div>
+      <div><dt>Files</dt><dd><ul>${L.files.map(f => { const [n, ...r] = f.split(" — "); return `<li><code>${n}</code>${r.length ? " — " + r.join(" — ") : ""}</li>`; }).join("")}</ul></dd></div>
+      ${L.structs.length ? `<div><dt>Structs</dt><dd>${tags(L.structs.map(s => id + "." + s), true)}</dd></div>` : ""}
+      ${L.interfaces ? `<div><dt>Interfaces (ports)</dt><dd>${tags(L.interfaces.map(s => id + "." + s), true)}</dd></div>` : ""}
+      ${L.types ? `<div><dt>Other named types</dt><dd>${tags(L.types.map(s => id + "." + s), true)}</dd></div>` : ""}
+      ${L.other ? `<div><dt>Also here</dt><dd>${tags(L.other, false)}</dd></div>` : ""}
+      ${L.code ? `<div><dt>The wiring, in one line</dt><dd><pre class="fields">${L.code}</pre></dd></div>` : ""}
+      ${L.note ? `<div><dt>Note</dt><dd>${L.note}</dd></div>` : ""}
+    </dl>`;
+}
+d1.addEventListener("click", e => { const b = e.target.closest("[data-layer]"); if (b) showLayer(b.dataset.layer); });
+document.getElementById("detail").addEventListener("click", e => {
+  const t = e.target.closest("[data-struct]"); if (!t) return;
+  jumpToStruct(t.dataset.struct);
+});
+showLayer("app");
+
+/* ---------- part 2: requests ---------- */
+const REQUESTS = {
+  open: { label: "Open the page", route: "GET /", steps: [
+    { l: "browser", t: "The player opens the site", w: "browser", x: "The browser sends <code>GET /</code>. If the player has been here before, it also sends their <code>player</code> cookie.", c: "GET /\nCookie: player=K7QX…" },
+    { l: "web", t: "The router picks a handler", w: "adapter/web/server.go · route \"GET /{$}\"", x: "Go’s <code>http.ServeMux</code> matches the path and runs the handler that <code>NewHandler</code> registered for it." },
+    { l: "web", t: "Who is playing?", w: "adapter/web/cookie.go · playerID", x: "Reads the <code>player</code> cookie. A first-time visitor gets a new random ID, saved in a cookie for one year. The result is a <code>domain.PlayerID</code>." },
+    { l: "app", t: "Ask the app for today’s board", w: "app/service.go · Service.Today", x: "The handler calls <code>s.game.Today(ctx, player)</code>. The web layer only knows the <code>Game</code> interface. The real object behind it is <code>app.Service</code>, handed over in <code>main.go</code>." },
+    { l: "domain", t: "Which puzzle is it?", w: "domain/puzzle.go · Current", x: "The app asks the domain for the puzzle number at this moment: whole days since launch (25 Nov 2026, midnight UTC), plus 1.", c: "p := domain.Current(s.now())  // e.g. 4" },
+    { l: "memory", t: "Load this player’s game", w: "adapter/memory/games.go · Games.Get", x: "Through the <code>GameStore</code> port. The memory adapter locks its map, looks up the key (player, puzzle) and returns a copy. If there is no game yet, the result is an empty <code>Game</code>, which means “playing, nothing asked yet”. <code>Today</code> never saves anything." },
+    { l: "memory", t: "Find today’s secret person", w: "adapter/memory/catalog.go · Catalog.PersonFor", x: "Through the <code>Catalog</code> port. <code>schedule[puzzle-1]</code> gives a person ID, then the matching <code>Person</code> with all 10 answers. If nobody were scheduled, the app would return <code>ErrNoPuzzle</code> and the player would see <code>nopuzzle.html</code>." },
+    { l: "app", t: "Build the board", w: "app/board.go · Service.board", x: "Combines the Game and the Person into a <code>Board</code>: the score (from <code>Game.Score</code>), the answers to the questions asked so far, and the names of wrong guesses (one <code>Catalog.Names</code> call). While playing, <code>Board.Name</code> stays empty, so the secret name never reaches the page." },
+    { l: "app", t: "Get the search lists", w: "app/service.go · Service.Choices", x: "The handler also asks for <code>Choices</code>: every question and every person’s name (<code>Catalog.AllNames</code>), sorted by name so the order does not hint at the answer." },
+    { l: "web", t: "Shape it for the template", w: "adapter/web/views.go · newPlayView, newSearchData", x: "Turns <code>Board</code> into <code>playView</code> (newest answer first, “hint unlocks after 2 more questions”) and <code>Choices</code> into <code>searchData</code>. Both go into one <code>pageView</code>." },
+    { l: "browser", t: "Send the whole page", w: "adapter/web/templates/index.html", x: "<code>render</code> fills <code>index.html</code>, which includes <code>play.html</code>. The search lists go inside the page as JSON, so typing in the search boxes needs no more requests." }
+  ]},
+  ask: { label: "Ask a question", route: "POST /ask/{id}", steps: [
+    { l: "browser", t: "The player picks a question", w: "browser · htmx", x: "The player picks “Which continent are they from?”. htmx sends a POST with the question number in the URL and the puzzle number from <code>hx-vals</code>. It will put the reply into <code>&lt;div id=\"play\"&gt;</code>.", c: "POST /ask/3\npuzzle=4" },
+    { l: "web", t: "Read the request", w: "adapter/web/server.go · route \"POST /ask/{id}\"", x: "Reads <code>3</code> from the path (not a number gives 404), reads the puzzle number (not a number gives 400 via <code>parsePuzzle</code>), and gets the player ID from the cookie." },
+    { l: "app", t: "Check the request is allowed", w: "app/service.go · Service.Ask", x: "Calls <code>Game.Ask</code>. First it checks that 3 is a real question (<code>q.Valid()</code>), otherwise <code>ErrUnknownQuestion</code>." },
+    { l: "domain", t: "Is the puzzle still open?", w: "domain/puzzle.go · Open", x: "True for today’s puzzle. Also true for yesterday’s puzzle during the first hour after midnight UTC (the grace hour). Otherwise the app returns <code>ErrClosed</code>." },
+    { l: "memory", t: "Find the secret person", w: "adapter/memory/catalog.go · Catalog.PersonFor", x: "The app needs the person for puzzle 4 to fill in the answers on the board." },
+    { l: "memory", t: "Change the game in one step", w: "adapter/memory/games.go · Games.Update", x: "The app calls <code>GameStore.Update</code> and passes a small function, <code>change</code>. The memory adapter locks, copies the stored game (or starts a new one), runs <code>change</code>, and saves the result only if <code>change</code> returned no error. Because it is one locked step, two fast clicks cannot overwrite each other.", c: "s.games.Update(ctx, player, p,\n  func(g *domain.Game) error { g.Ask(q); return nil })" },
+    { l: "domain", t: "Apply the rule", w: "domain/game.go · Game.Ask", x: "Inside <code>change</code>, the domain adds the question only if the game is not finished, the question was not asked before, and (for the hint) at least 5 questions were asked first. Otherwise nothing changes." },
+    { l: "app", t: "Build the new board", w: "app/board.go · Service.board", x: "Same as when opening the page: the new board now has one more answer." },
+    { l: "web", t: "Reply with the game area only", w: "adapter/web/server.go · replyPlay → views.go · newPlayView", x: "If the app returned an error, <code>replyError</code> picks the reply (see the table below). Otherwise it renders only <code>play.html</code>, not the whole page." },
+    { l: "browser", t: "htmx swaps it in", w: "browser · htmx", x: "htmx replaces the inside of <code>#play</code> with the new HTML. The new answer appears at the top of “What you know”." }
+  ]},
+  guess: { label: "Guess a person", route: "POST /guess", steps: [
+    { l: "browser", t: "The player picks a name", w: "browser · htmx", x: "The player picks a name from the list. htmx sends the person ID and the puzzle number.", c: "POST /guess\nperson=3&puzzle=4" },
+    { l: "web", t: "Read the request", w: "adapter/web/server.go · route \"POST /guess\"", x: "Reads <code>person</code> (not a number gives 400), the puzzle number, and the player ID." },
+    { l: "app", t: "Start the use case", w: "app/service.go · Service.Guess", x: "Calls <code>Game.Guess</code>, which runs a few checks before anything changes." },
+    { l: "memory", t: "Does this person exist?", w: "adapter/memory/catalog.go · Catalog.Names", x: "One lookup for ID 3. If nothing comes back, the app returns <code>ErrUnknownPerson</code>. Then <code>domain.Open</code> checks the puzzle is still open." },
+    { l: "memory", t: "Who is the answer?", w: "adapter/memory/catalog.go · Catalog.PersonFor", x: "Loads the secret person for puzzle 4. Only its ID is needed to judge the guess, but the whole person is used for the board." },
+    { l: "memory", t: "Change the game in one step", w: "adapter/memory/games.go · Games.Update", x: "Same atomic update as for a question, with a different <code>change</code>.", c: "func(g *domain.Game) error { g.Guess(id, answer.ID); return nil }" },
+    { l: "domain", t: "Right or wrong?", w: "domain/game.go · Game.Guess", x: "Right: status becomes <code>Solved</code>. Wrong: the ID is added to <code>Tried</code> (once). Game already finished: nothing changes. Each wrong guess costs 1 point." },
+    { l: "app", t: "Build the board", w: "app/board.go · Service.board", x: "If the game is now finished, the board shows all 10 answers, reveals the <code>Name</code>, and sets <code>SecondsLeft</code> until the next puzzle." },
+    { l: "web", t: "Add a message and reply", w: "adapter/web/server.go · route \"POST /guess\"", x: "If the guess is wrong and the game is still on, the handler adds “<em>Name</em> is not who I’m thinking of. Try again!”. Then it renders <code>play.html</code>, which shows the result card when solved." },
+    { l: "browser", t: "htmx swaps it in", w: "browser · htmx", x: "The game area updates. On the result card, a small script counts down to the next puzzle." }
+  ]},
+  giveup: { label: "Give up", route: "POST /giveup", steps: [
+    { l: "browser", t: "The player gives up", w: "browser · htmx", x: "The “Give up” button sends only the puzzle number.", c: "POST /giveup\npuzzle=4" },
+    { l: "web", t: "Read the request", w: "adapter/web/server.go · route \"POST /giveup\"", x: "Reads the puzzle number and the player ID, then calls <code>Game.GiveUp</code>." },
+    { l: "app", t: "Check and load", w: "app/service.go · Service.GiveUp", x: "Checks the puzzle is open (<code>domain.Open</code>) and loads the secret person (<code>Catalog.PersonFor</code>)." },
+    { l: "memory", t: "Change the game in one step", w: "adapter/memory/games.go · Games.Update", x: "Atomic update with <code>change</code> calling <code>g.GiveUp()</code>." },
+    { l: "domain", t: "End the game", w: "domain/game.go · Game.GiveUp", x: "Sets the status to <code>GaveUp</code>, unless the game was already finished." },
+    { l: "app", t: "Build the board", w: "app/board.go · Service.board", x: "The game is finished, so the board reveals the name and all 10 answers." },
+    { l: "web", t: "Reply with no score", w: "adapter/web/views.go · newPlayView", x: "The summary shows questions and misses but no score: giving up at once would otherwise score 0, the best possible score. Then <code>play.html</code> is rendered." },
+    { l: "browser", t: "htmx swaps it in", w: "browser · htmx", x: "The player sees “You gave up. It’s <em>Name</em>.” and every answer." }
+  ]}
+};
+const d2 = document.getElementById("diagram2");
+diagram(d2);
+d2.querySelector(".diagram").classList.add("tracing");
+let cur = "open", idx = 0;
+const pick = document.getElementById("reqpick");
+pick.innerHTML = Object.entries(REQUESTS).map(([k, r]) => `<button type="button" data-req="${k}" aria-pressed="false">${r.label}<span>${r.route}</span></button>`).join("");
+pick.addEventListener("click", e => { const b = e.target.closest("[data-req]"); if (b) { cur = b.dataset.req; idx = 0; renderStep(); } });
+document.getElementById("prev").onclick = () => { if (idx > 0) { idx--; renderStep(); } };
+document.getElementById("next").onclick = () => { const n = REQUESTS[cur].steps.length; if (idx < n - 1) { idx++; renderStep(); } };
+document.getElementById("dots").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { idx = +b.dataset.i; renderStep(); } });
+document.getElementById("steplist").addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) { idx = +b.dataset.i; renderStep(); } });
+function renderStep() {
+  const R = REQUESTS[cur], S = R.steps[idx], L = LAYERS[S.l];
+  pick.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.req === cur));
+  highlight(d2, S.l);
+  const el = document.getElementById("step");
+  el.style.setProperty("--c", `var(${L.color})`);
+  el.innerHTML = `<div class="count">Step ${idx + 1} of ${R.steps.length} · <span class="chip" style="--c:var(${L.color})">${L.name}</span></div>
+    <h3>${S.t}</h3>
+    <div class="where">${S.w}</div>
+    <p>${S.x}</p>
+    ${S.c ? `<pre>${S.c}</pre>` : ""}`;
+  document.getElementById("prev").disabled = idx === 0;
+  document.getElementById("next").disabled = idx === R.steps.length - 1;
+  const dots = document.getElementById("dots");
+  dots.style.setProperty("--c", `var(${L.color})`);
+  dots.innerHTML = R.steps.map((_, i) => `<button type="button" data-i="${i}" class="${i === idx ? "on" : ""}" aria-label="Step ${i + 1}"></button>`).join("");
+  document.getElementById("steplist").innerHTML = R.steps.map((s, i) => `<li class="${i === idx ? "on" : ""}"><button type="button" data-i="${i}">${s.t}</button> <span class="chip" style="--c:var(${LAYERS[s.l].color}); font-size:0.68rem">${s.l}</span></li>`).join("");
+}
+renderStep();
+
+/* ---------- part 3: folders ---------- */
+const TREE = [
+  [0, "cmd/game/", "cmd", "start-up and wiring"],
+  [1, "main.go", null, ""],
+  [0, "internal/game/", null, ""],
+  [1, "domain/", "domain", "game rules"],
+  [2, "game.go  person.go  player.go  puzzle.go  question.go", null, ""],
+  [1, "app/", "app", "use cases + ports"],
+  [2, "service.go  board.go  ports.go  errors.go", null, ""],
+  [1, "adapter/", null, "everything that talks to the outside"],
+  [2, "web/", "web", "HTTP in, HTML out"],
+  [3, "server.go  cookie.go  views.go  ports.go", null, ""],
+  [3, "templates/", "browser", "the HTML the player sees"],
+  [4, "index.html  play.html  ended.html  nopuzzle.html", null, ""],
+  [2, "memory/", "memory", "storage in Go maps"],
+  [3, "games.go  catalog.go  people.go  schedule.go", null, ""],
+  [0, "load/play.js", null, "load test (k6), not part of the server"],
+  [0, "Makefile", null, "make check, make cover, make benchmark-latency"]
+];
+document.getElementById("tree").innerHTML = TREE.map(([d, n, l, note]) =>
+  `<div class="row" style="padding-left:${d * 1.4}rem"><span style="${l ? "font-weight:600" : "color:var(--muted)"}">${n}</span>${l ? `<span class="chip" style="--c:var(${LAYERS[l].color})">${LAYERS[l].name}</span>` : ""}${note ? `<span class="note">${note}</span>` : ""}</div>`).join("");
+
+const IMPORTS = [
+  ["domain", "domain", "nothing", "app, web, memory, main"],
+  ["app", "app", "domain", "web, main"],
+  ["web", "adapter/web", "app, domain", "main"],
+  ["memory", "adapter/memory", "domain", "main"],
+  ["cmd", "cmd/game (main)", "app, web, memory", "nobody"]
+];
+document.getElementById("imports").innerHTML = IMPORTS.map(([l, p, i, by]) =>
+  `<tr><td><span class="chip" style="--c:var(${LAYERS[l].color})">${p}</span></td><td>${i}</td><td>${by}</td></tr>`).join("");
+
+/* ---------- part 4: structs ---------- */
+const STRUCTS = [
+  { n: "domain.Game", l: "domain", k: "struct", f: "domain/game.go", d: "One player’s game for one puzzle. Its methods are the game rules: Ask, Guess, GiveUp, Score, HintUsed, Finished.", fields: "Asked  []Question  // in order, no repeats\nTried  []PersonID  // wrong guesses, no repeats\nStatus Status" },
+  { n: "domain.Person", l: "domain", k: "struct", f: "domain/person.go", d: "A famous person with an answer to every question. Holds the secret, so it must never be sent to the page as-is.", fields: "ID      PersonID\nName    string\nAliases []string\nAnswers map[Question]string" },
+  { n: "domain.PersonName", l: "domain", k: "struct", f: "domain/person.go", d: "A person without their answers. Safe to send to the page (for the guess search box).", fields: "ID      PersonID\nName    string\nAliases []string" },
+  { n: "domain.Status", l: "domain", k: "type (int)", f: "domain/game.go", d: "How a game stands. The zero value is Playing, so a new empty Game is being played.", fields: "Playing = 0\nSolved  = 1\nGaveUp  = 2" },
+  { n: "domain.Question", l: "domain", k: "type (int)", f: "domain/question.go", d: "One of the 10 questions. The numbers are used in URLs and will be stored, so they never change. Methods: Text, Aliases, Valid.", fields: "Alive=0  Gender=1  Field=2\nContinent=3  BirthDecade=4\nActiveEra=5  Languages=6\nPublicRole=7  Awards=8  Hint=9" },
+  { n: "domain.Puzzle", l: "domain", k: "type (int)", f: "domain/puzzle.go", d: "The puzzle number: 1 on launch day, then +1 each day at midnight UTC. Functions: Current, Start, Open." },
+  { n: "domain.PersonID", l: "domain", k: "type (int)", f: "domain/person.go", d: "A person’s fixed ID. Never changed or reused." },
+  { n: "domain.PlayerID", l: "domain", k: "type (string)", f: "domain/player.go", d: "The random ID stored in the player’s cookie." },
+
+  { n: "app.Service", l: "app", k: "struct", f: "app/service.go", d: "Runs the use cases: Today, Ask, Guess, GiveUp, Choices. Built by app.New. It is what the web layer’s Game interface points to.", fields: "games   GameStore\ncatalog Catalog\nnow     func() time.Time" },
+  { n: "app.Board", l: "app", k: "struct", f: "app/board.go", d: "What the player may see of one game. Name is empty while playing, so the answer stays secret.", fields: "Puzzle      domain.Puzzle\nStatus      domain.Status\nAsked       int   // not counting the hint\nHintUsed    bool\nAnswers     []Answer\nTried       []PersonName\nScore       int\nName        string\nSecondsLeft int   // only when finished" },
+  { n: "app.Answer", l: "app", k: "struct", f: "app/board.go", d: "One question and the secret person’s answer to it.", fields: "Question domain.Question\nText     string" },
+  { n: "app.Choices", l: "app", k: "struct", f: "app/board.go", d: "What the page’s search boxes offer. People are sorted by name so the order gives nothing away.", fields: "Questions []domain.Question\nPeople    []PersonName" },
+  { n: "app.GameStore", l: "app", k: "interface (port)", f: "app/ports.go", d: "How the app saves and loads games. memory.Games fits it.", fields: "Get(ctx, player, p) (Game, ok, error)\nUpdate(ctx, player, p, change) (Game, error)" },
+  { n: "app.Catalog", l: "app", k: "interface (port)", f: "app/ports.go", d: "How the app looks up people and today’s person. memory.Catalog fits it.", fields: "Names(ctx, ids) ([]PersonName, error)\nAllNames(ctx) ([]PersonName, error)\nPersonFor(ctx, p) (Person, ok, error)" },
+
+  { n: "web.Game", l: "web", k: "interface (port)", f: "adapter/web/ports.go", d: "Everything a player can do, as the web layer sees it. app.Service fits it. Tests can pass in a fake.", fields: "Today(ctx, player) (Board, error)\nAsk(ctx, player, p, q) (Board, error)\nGuess(ctx, player, p, id) (Board, error)\nGiveUp(ctx, player, p) (Board, error)\nChoices(ctx) (Choices, error)" },
+  { n: "web.server", l: "web", k: "struct", f: "adapter/web/server.go", d: "The HTTP handler that NewHandler returns. It passes each request to the router.", fields: "game Game\nmux  *http.ServeMux" },
+  { n: "web.pageView", l: "web", k: "struct", f: "adapter/web/views.go", d: "What index.html draws: the whole page.", fields: "N    domain.Puzzle\nPlay playView\nData searchData" },
+  { n: "web.playView", l: "web", k: "struct", f: "adapter/web/views.go", d: "What play.html draws: the game area, ready to show. Built from a Board by newPlayView.", fields: "Finished, Won bool\nName        string\nAnswers     []answerView  // newest first\nSummary     string\nTried       []app.PersonName\nMsg         string\nHint        string\nHintLock    string  // \"2 more questions\"\nSecondsLeft int" },
+  { n: "web.answerView", l: "web", k: "struct", f: "adapter/web/views.go", d: "One line in “What you know”.", fields: "ID       domain.Question\nQuestion string  // the question's text\nAnswer   string" },
+  { n: "web.searchData", l: "web", k: "struct", f: "adapter/web/views.go", d: "Sent once inside the page as JSON. The page script searches it as the player types.", fields: "Questions []questionData `json:\"questions\"`\nPeople    []personData   `json:\"people\"`" },
+  { n: "web.questionData", l: "web", k: "struct", f: "adapter/web/views.go", d: "One question in the search list (the hint is left out: it has its own button).", fields: "ID      domain.Question\nText    string\nAliases []string" },
+  { n: "web.personData", l: "web", k: "struct", f: "adapter/web/views.go", d: "One person in the guess search list.", fields: "ID      domain.PersonID\nName    string\nAliases []string" },
+
+  { n: "memory.Games", l: "memory", k: "struct", f: "adapter/memory/games.go", d: "Every game, kept in a map. A mutex (lock) makes it safe when many requests run at once. Always returns copies, so callers cannot change stored data by accident.", fields: "mu    sync.Mutex\ngames map[gameKey]domain.Game" },
+  { n: "memory.gameKey", l: "memory", k: "struct", f: "adapter/memory/games.go", d: "The map key: one game per player per puzzle.", fields: "player domain.PlayerID\npuzzle domain.Puzzle" },
+  { n: "memory.Catalog", l: "memory", k: "struct", f: "adapter/memory/catalog.go", d: "The built-in people and the schedule. schedule[n-1] is the person for puzzle n (it starts over when it runs out).", fields: "people   []domain.Person\nschedule []domain.PersonID" }
+];
+let filter = "all";
+const FILTERS = ["all", "domain", "app", "web", "memory"];
+const fl = document.getElementById("filters");
+function renderFilters() {
+  fl.innerHTML = FILTERS.map(f => `<button type="button" data-f="${f}" aria-pressed="${f === filter}" style="--c:${f === "all" ? "var(--fg)" : `var(${LAYERS[f].color})`}">${f === "all" ? "All layers" : LAYERS[f].name}</button>`).join("");
+}
+fl.addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (b) { filter = b.dataset.f; renderFilters(); renderStructs(); } });
+function slug(n) { return "st-" + n.replace(".", "-"); }
+function renderStructs() {
+  document.getElementById("structlist").innerHTML = STRUCTS.filter(s => filter === "all" || s.l === filter).map(s =>
+    `<article class="st" id="${slug(s.n)}" style="--c:var(${LAYERS[s.l].color})">
+      <div class="st-head"><span class="st-name" style="color:var(--c)">${s.n}</span><span class="st-kind">${s.k}</span></div>
+      <p>${s.d}</p>
+      ${s.fields ? `<pre class="fields">${s.fields}</pre>` : ""}
+      <div class="file">internal/game/${s.f}</div>
+    </article>`).join("");
+}
+function jumpToStruct(name) {
+  if (!STRUCTS.some(s => s.n === name)) return;
+  filter = "all"; renderFilters(); renderStructs();
+  const el = document.getElementById(slug(name));
+  el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600);
+}
+renderFilters(); renderStructs();
+</script>
