@@ -25,7 +25,7 @@ func TestQuestionNumbers(t *testing.T) {
 		{Alive, 0},
 		{Gender, 1},
 		{Field, 2},
-		{Continent, 3},
+		{Country, 3},
 		{BirthDecade, 4},
 		{ActiveEra, 5},
 		{Languages, 6},

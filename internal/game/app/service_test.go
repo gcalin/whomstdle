@@ -166,7 +166,7 @@ func TestHintNotCounted(t *testing.T) {
 	at := day1
 	s, _, _ := newService(&at)
 	var b Board
-	for _, q := range []domain.Question{domain.Alive, domain.Gender, domain.Field, domain.Continent, domain.BirthDecade, domain.Hint} {
+	for _, q := range []domain.Question{domain.Alive, domain.Gender, domain.Field, domain.Country, domain.BirthDecade, domain.Hint} {
 		b, _ = s.Ask(ctx, "a", 1, q)
 	}
 	if !b.HintUsed || b.Asked != 5 || len(b.Answers) != 6 {

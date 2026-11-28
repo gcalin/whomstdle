@@ -8,7 +8,7 @@ const (
 	Alive       Question = 0
 	Gender      Question = 1
 	Field       Question = 2
-	Continent   Question = 3
+	Country     Question = 3
 	BirthDecade Question = 4
 	ActiveEra   Question = 5
 	Languages   Question = 6
@@ -17,13 +17,13 @@ const (
 	Hint        Question = 9
 )
 
-var Questions = []Question{Alive, Gender, Field, Continent, BirthDecade, ActiveEra, Languages, PublicRole, Awards, Hint}
+var Questions = []Question{Alive, Gender, Field, Country, BirthDecade, ActiveEra, Languages, PublicRole, Awards, Hint}
 
 var questionText = map[Question]string{
 	Alive:       "Are they alive?",
 	Gender:      "What is their gender?",
 	Field:       "What are they known for?",
-	Continent:   "Which continent are they from?",
+	Country:     "Which country are they from?",
 	BirthDecade: "When were they born?",
 	ActiveEra:   "In which decades were they most famous?",
 	Languages:   "Which languages did they speak?",
@@ -44,7 +44,7 @@ var aliases = map[Question][]string{
 	Alive:       {"Are they still alive?", "Are they dead?", "Have they died?", "Are they living?", "Did they pass away?"},
 	Gender:      {"Are they a man or a woman?", "Are they male or female?", "Which sex are they?"},
 	Field:       {"Why are they famous?", "What do they do?", "What is their job?", "What is their profession?", "What is their field?", "What made them famous?"},
-	Continent:   {"Where are they from?", "What part of the world are they from?"},
+	Country:     {"Where are they from?", "What is their nationality?", "What country are they from?"},
 	BirthDecade: {"Which decade were they born in?", "What decade were they born?"},
 	ActiveEra:   {"When were they famous?", "When were they active?", "When did they peak?", "Which era are they from?"},
 	Languages:   {"What language do they speak?", "What is their mother tongue?", "What is their native language?"},

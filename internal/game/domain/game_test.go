@@ -17,7 +17,7 @@ func TestAsk(t *testing.T) {
 
 func TestAskHintLocked(t *testing.T) {
 	var g Game
-	for _, q := range []Question{Alive, Gender, Field, Continent} {
+	for _, q := range []Question{Alive, Gender, Field, Country} {
 		g.Ask(q)
 	}
 	g.Ask(Hint)
