@@ -77,6 +77,20 @@ func (q *Queries) AllPeople(ctx context.Context) ([]Person, error) {
 	return items, nil
 }
 
+const insertPuzzle = `-- name: InsertPuzzle :exec
+INSERT INTO puzzles (number, person_id) VALUES ($1, $2)
+`
+
+type InsertPuzzleParams struct {
+	Number   int32
+	PersonID int32
+}
+
+func (q *Queries) InsertPuzzle(ctx context.Context, arg InsertPuzzleParams) error {
+	_, err := q.db.Exec(ctx, insertPuzzle, arg.Number, arg.PersonID)
+	return err
+}
+
 const lastPuzzle = `-- name: LastPuzzle :one
 SELECT coalesce(max(number), 0)::integer FROM puzzles
 `
@@ -146,6 +160,34 @@ func (q *Queries) PersonFor(ctx context.Context, number int32) (Person, error) {
 		&i.Hints,
 	)
 	return i, err
+}
+
+const recentPeople = `-- name: RecentPeople :many
+SELECT person_id FROM (
+    SELECT number, person_id FROM puzzles ORDER BY number DESC LIMIT $1::integer
+) AS recent
+ORDER BY number
+`
+
+// The people of the last @n puzzles, oldest first.
+func (q *Queries) RecentPeople(ctx context.Context, n int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, recentPeople, n)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var person_id int32
+		if err := rows.Scan(&person_id); err != nil {
+			return nil, err
+		}
+		items = append(items, person_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertPerson = `-- name: UpsertPerson :exec

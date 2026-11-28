@@ -34,3 +34,13 @@ ON CONFLICT (id) DO UPDATE SET
     public_role = excluded.public_role,
     awards = excluded.awards,
     hints = excluded.hints;
+
+-- name: RecentPeople :many
+-- The people of the last @n puzzles, oldest first.
+SELECT person_id FROM (
+    SELECT number, person_id FROM puzzles ORDER BY number DESC LIMIT @n::integer
+) AS recent
+ORDER BY number;
+
+-- name: InsertPuzzle :exec
+INSERT INTO puzzles (number, person_id) VALUES (@number, @person_id);
