@@ -20,8 +20,25 @@ linters:
           list-mode: strict
           files: ["**/internal/*/app/**"]
           allow: [$gostd, github.com/gcalin/whomstdle/internal/game/domain]
-        adapters:
-          files: ["**/internal/*/adapter/**"]
+        # One rule per adapter. When you add an adapter, add a rule for it and deny it in the others.
+        memory-adapter:
+          files: ["**/internal/*/adapter/memory/**"]
           deny:
-            - pkg: github.com/gcalin/whomstdle/internal/game/adapter
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/web
+              desc: an adapter must not import another adapter
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/postgres
+              desc: an adapter must not import another adapter
+        web-adapter:
+          files: ["**/internal/*/adapter/web/**"]
+          deny:
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/memory
+              desc: an adapter must not import another adapter
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/postgres
+              desc: an adapter must not import another adapter
+        postgres-adapter:
+          files: ["**/internal/*/adapter/postgres/**"]
+          deny:
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/memory
+              desc: an adapter must not import another adapter
+            - pkg: github.com/gcalin/whomstdle/internal/game/adapter/web
               desc: an adapter must not import another adapter
