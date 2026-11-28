@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gcalin/whomstdle/internal/game/adapter/memory"
 	"github.com/gcalin/whomstdle/internal/game/adapter/postgres"
+	"github.com/gcalin/whomstdle/internal/game/adapter/postgres/pgtest"
 	"github.com/gcalin/whomstdle/internal/game/app"
 	"github.com/gcalin/whomstdle/internal/game/domain"
 )
@@ -29,15 +28,53 @@ var p1 = url.Values{"puzzle": {"1"}}
 // guessForm is the form of a guess for puzzle 1.
 func guessForm(person string) url.Values { return url.Values{"person": {person}, "puzzle": {"1"}} }
 
-// answerPerson returns the person for puzzle 1.
-func answerPerson(t *testing.T) domain.Person {
-	t.Helper()
-	p, _, err := memory.NewCatalog().PersonFor(context.Background(), 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
+// testPeople are the people in the test database. Puzzle 1 is ID 1, puzzle 2 is ID 3, puzzle 3 is ID 2.
+var testPeople = []domain.Person{
+	{
+		ID:   1,
+		Name: "Taylor Swift",
+		Answers: map[domain.Question]string{
+			domain.Alive: "Yes", domain.Gender: "Woman", domain.Field: "Music", domain.Country: "United States",
+			domain.BirthDecade: "1980s", domain.ActiveEra: "2000s, 2010s, 2020s", domain.Languages: "English",
+			domain.PublicRole: "Yes", domain.Awards: "Yes",
+		},
+		Hints: []string{"A singer-songwriter who started in country music before switching to pop"},
+	},
+	{
+		ID:   2,
+		Name: "Lionel Messi",
+		Answers: map[domain.Question]string{
+			domain.Alive: "Yes", domain.Gender: "Man", domain.Field: "Sport", domain.Country: "Argentina",
+			domain.BirthDecade: "1980s", domain.ActiveEra: "2000s, 2010s, 2020s", domain.Languages: "Spanish",
+			domain.PublicRole: "Yes", domain.Awards: "Yes",
+		},
+		Hints: []string{"A footballer who won the 2022 World Cup"},
+	},
+	{
+		ID:   3,
+		Name: "Michael Jackson",
+		Answers: map[domain.Question]string{
+			domain.Alive: "No", domain.Gender: "Man", domain.Field: "Music", domain.Country: "United States",
+			domain.BirthDecade: "1950s", domain.ActiveEra: "1970s, 1980s, 1990s", domain.Languages: "English",
+			domain.PublicRole: "Yes", domain.Awards: "Yes",
+		},
+		Hints: []string{"Known for a famous dance move", "The king of pop"},
+	},
 }
+
+// newTestHandler builds the game on a new test database that holds testPeople.
+func newTestHandler(t *testing.T, now func() time.Time) http.Handler {
+	t.Helper()
+	pool := pgtest.New(t)
+	for _, p := range testPeople {
+		pgtest.AddPerson(t, pool, p)
+	}
+	pgtest.Schedule(t, pool, 1, 3, 2)
+	return newHandler(postgres.NewCatalog(pool), now)
+}
+
+// answerPerson is the person for puzzle 1.
+func answerPerson() domain.Person { return testPeople[0] }
 
 // client returns a function that sends requests to h as one player (it keeps the cookie).
 func client(h http.Handler) func(method, path string, form url.Values) *httptest.ResponseRecorder {
@@ -58,7 +95,7 @@ func client(h http.Handler) func(method, path string, form url.Values) *httptest
 }
 
 func TestIndex(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	rec := client(h)("GET", "/", nil)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Why are they famous?") || !strings.Contains(rec.Body.String(), "Michael Jackson") {
 		t.Fatalf("page should embed the question aliases and names: %d", rec.Code)
@@ -66,9 +103,9 @@ func TestIndex(t *testing.T) {
 }
 
 func TestAsk(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	do := client(h)
-	person := answerPerson(t)
+	person := answerPerson()
 	want := person.Answer(domain.Gender)
 	if body := do("POST", "/ask/1", p1).Body.String(); !strings.Contains(body, want) {
 		t.Fatalf("%q missing %q", body, want)
@@ -85,9 +122,9 @@ func TestAsk(t *testing.T) {
 }
 
 func TestGuess(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	do := client(h)
-	target := strconv.Itoa(int(answerPerson(t).ID)) // puzzle 1: Andrei Boboc, ID 1
+	target := strconv.Itoa(int(answerPerson().ID)) // puzzle 1: Taylor Swift, ID 1
 	tried := `<li data-id="3">Michael Jackson</li>`
 	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"1"}}).Body.String(); strings.Contains(body, `class="ok"`) || !strings.Contains(body, tried) {
 		t.Fatalf("wrong guess: %q", body)
@@ -110,7 +147,7 @@ func TestGuess(t *testing.T) {
 
 func TestMidnight(t *testing.T) {
 	at := time.Date(2026, 11, 25, 23, 58, 0, 0, time.UTC) // puzzle 1
-	h := newHandler(func() time.Time { return at })
+	h := newTestHandler(t, func() time.Time { return at })
 	do := client(h)
 	alive := `<li data-id="0"><span>Are they alive?</span><strong>Yes</strong></li>` // puzzle 2's answer is "No"
 	do("POST", "/ask/0", p1)
@@ -123,13 +160,13 @@ func TestMidnight(t *testing.T) {
 		t.Fatalf("puzzle 1's person should still win after midnight: %q", body)
 	}
 
-	if body := client(h)("POST", "/giveup", p1).Body.String(); !strings.Contains(body, "Andrei Boboc") {
+	if body := client(h)("POST", "/giveup", p1).Body.String(); !strings.Contains(body, "Taylor Swift") {
 		t.Fatalf("giving up yesterday's puzzle should show yesterday's person: %q", body)
 	}
 
 	at = at.Add(58 * time.Minute) // 01:01, the grace hour is over
 	rec := do("POST", "/ask/2", p1)
-	if body := rec.Body.String(); rec.Code != 200 || !strings.Contains(body, "This puzzle has ended") || strings.Contains(body, "Andrei Boboc") {
+	if body := rec.Body.String(); rec.Code != 200 || !strings.Contains(body, "This puzzle has ended") || strings.Contains(body, "Taylor Swift") {
 		t.Fatalf("after the grace hour: got %d %q", rec.Code, body)
 	}
 	if rec := do("POST", "/ask/0", url.Values{"puzzle": {"abc"}}); rec.Code != http.StatusBadRequest {
@@ -138,14 +175,14 @@ func TestMidnight(t *testing.T) {
 }
 
 func TestSolve(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	do := client(h)
 	for _, q := range []string{"0", "1", "2", "3"} {
 		do("POST", "/ask/"+q, p1)
 	}
 	do("POST", "/guess", guessForm("3"))
 	card := do("POST", "/guess", guessForm("1")).Body.String()
-	for _, want := range []string{"You got it!", "Andrei Boboc", "Score 5: 4 questions, 1 miss"} {
+	for _, want := range []string{"You got it!", "Taylor Swift", "Score 5: 4 questions, 1 miss"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card is missing %q", want)
 		}
@@ -169,16 +206,16 @@ func TestSolve(t *testing.T) {
 	if body := do("GET", "/", nil).Body.String(); !strings.Contains(body, card) {
 		t.Errorf("reload does not show the card: %q", body)
 	}
-	h = newHandler(dayClock)
+	h = newTestHandler(t, dayClock)
 	if body := client(h)("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "Score 0: 0 questions, 0 misses") {
 		t.Errorf("a right first guess should score 0: %q", body)
 	}
 }
 
 func TestHint(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	do := client(h)
-	person := answerPerson(t)
+	person := answerPerson()
 	hint := person.Hints[0]
 	if body := do("POST", "/ask/9", p1).Body.String(); strings.Contains(body, hint) {
 		t.Fatalf("the hint asked first should be ignored: %q", body)
@@ -195,13 +232,10 @@ func TestHint(t *testing.T) {
 }
 
 func TestTwoHints(t *testing.T) {
-	h := newHandler(func() time.Time { return day.Add(24 * time.Hour) }) // puzzle 2: Michael Jackson
+	h := newTestHandler(t, func() time.Time { return day.Add(24 * time.Hour) }) // puzzle 2: Michael Jackson
 	do := client(h)
 	p2 := url.Values{"puzzle": {"2"}}
-	person, _, err := memory.NewCatalog().PersonFor(context.Background(), 2)
-	if err != nil {
-		t.Fatal(err)
-	}
+	person := testPeople[2]
 	for _, q := range []string{"0", "1", "2", "3", "4"} {
 		do("POST", "/ask/"+q, p2)
 	}
@@ -219,14 +253,14 @@ func TestTwoHints(t *testing.T) {
 }
 
 func TestGiveUp(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	if body := client(h)("POST", "/giveup", p1).Body.String(); !strings.Contains(body, "You gave up.") || !strings.Contains(body, "0 questions, 0 misses") {
 		t.Errorf("give up as the first action: %q", body)
 	}
 	do := client(h)
 	do("POST", "/ask/1", p1)
 	card := do("POST", "/giveup", p1).Body.String()
-	for _, want := range []string{"You gave up.", "Andrei Boboc", "1 question, 0 misses"} {
+	for _, want := range []string{"You gave up.", "Taylor Swift", "1 question, 0 misses"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card is missing %q", want)
 		}
@@ -243,9 +277,9 @@ func TestGiveUp(t *testing.T) {
 }
 
 func TestNoNameWhilePlaying(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	do := client(h)
-	name := answerPerson(t).Name
+	name := answerPerson().Name
 	replies := []string{do("POST", "/guess", guessForm("2")).Body.String(), do("POST", "/guess", guessForm("3")).Body.String()}
 	for id := range domain.Questions { // every question, the hint too
 		replies = append(replies, do("POST", "/ask/"+strconv.Itoa(id), p1).Body.String())
@@ -259,7 +293,7 @@ func TestNoNameWhilePlaying(t *testing.T) {
 
 // Right guesses and give ups at the same moment: the first one ends the game and every reply shows that same ending.
 func TestFinishAtTheSameTime(t *testing.T) {
-	h := newHandler(dayClock)
+	h := newTestHandler(t, dayClock)
 	cookie := client(h)("POST", "/ask/0", p1).Result().Cookies()[0]
 	bodies := make([]string, 20)
 	var wg sync.WaitGroup
@@ -278,7 +312,7 @@ func TestFinishAtTheSameTime(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if !strings.Contains(bodies[0], "Andrei Boboc") {
+	if !strings.Contains(bodies[0], "Taylor Swift") {
 		t.Fatalf("expected a result card: %q", bodies[0])
 	}
 	for _, body := range bodies {
