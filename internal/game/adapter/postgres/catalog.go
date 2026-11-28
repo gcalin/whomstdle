@@ -31,13 +31,7 @@ func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person
 	if err != nil {
 		return domain.Person{}, false, fmt.Errorf("person for puzzle %d: %w", p, err)
 	}
-	return domain.Person{
-		ID:      domain.PersonID(row.ID),
-		Name:    row.Name,
-		Aliases: row.Aliases,
-		Answers: answers(row),
-		Hints:   row.Hints,
-	}, true, nil
+	return toPerson(row), true, nil
 }
 
 // Names returns the people with these IDs, without their answers. Unknown IDs are left out.

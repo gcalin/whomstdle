@@ -39,6 +39,44 @@ func (q *Queries) AllNames(ctx context.Context) ([]AllNamesRow, error) {
 	return items, nil
 }
 
+const allPeople = `-- name: AllPeople :many
+SELECT id, name, aliases, alive, gender, field, country, birth_decade, active_era, languages, public_role, awards, hints FROM people
+`
+
+func (q *Queries) AllPeople(ctx context.Context) ([]Person, error) {
+	rows, err := q.db.Query(ctx, allPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Person
+	for rows.Next() {
+		var i Person
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Aliases,
+			&i.Alive,
+			&i.Gender,
+			&i.Field,
+			&i.Country,
+			&i.BirthDecade,
+			&i.ActiveEra,
+			&i.Languages,
+			&i.PublicRole,
+			&i.Awards,
+			&i.Hints,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastPuzzle = `-- name: LastPuzzle :one
 SELECT coalesce(max(number), 0)::integer FROM puzzles
 `
@@ -108,4 +146,57 @@ func (q *Queries) PersonFor(ctx context.Context, number int32) (Person, error) {
 		&i.Hints,
 	)
 	return i, err
+}
+
+const upsertPerson = `-- name: UpsertPerson :exec
+INSERT INTO people (id, name, aliases, alive, gender, field, country, birth_decade, active_era, languages, public_role, awards, hints)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name,
+    aliases = excluded.aliases,
+    alive = excluded.alive,
+    gender = excluded.gender,
+    field = excluded.field,
+    country = excluded.country,
+    birth_decade = excluded.birth_decade,
+    active_era = excluded.active_era,
+    languages = excluded.languages,
+    public_role = excluded.public_role,
+    awards = excluded.awards,
+    hints = excluded.hints
+`
+
+type UpsertPersonParams struct {
+	ID          int32
+	Name        string
+	Aliases     []string
+	Alive       string
+	Gender      string
+	Field       string
+	Country     string
+	BirthDecade string
+	ActiveEra   string
+	Languages   string
+	PublicRole  string
+	Awards      string
+	Hints       []string
+}
+
+func (q *Queries) UpsertPerson(ctx context.Context, arg UpsertPersonParams) error {
+	_, err := q.db.Exec(ctx, upsertPerson,
+		arg.ID,
+		arg.Name,
+		arg.Aliases,
+		arg.Alive,
+		arg.Gender,
+		arg.Field,
+		arg.Country,
+		arg.BirthDecade,
+		arg.ActiveEra,
+		arg.Languages,
+		arg.PublicRole,
+		arg.Awards,
+		arg.Hints,
+	)
+	return err
 }

@@ -14,3 +14,23 @@ SELECT id, name, aliases FROM people;
 -- name: LastPuzzle :one
 -- 0 when no puzzle is scheduled.
 SELECT coalesce(max(number), 0)::integer FROM puzzles;
+
+-- name: AllPeople :many
+SELECT * FROM people;
+
+-- name: UpsertPerson :exec
+INSERT INTO people (id, name, aliases, alive, gender, field, country, birth_decade, active_era, languages, public_role, awards, hints)
+VALUES (@id, @name, @aliases, @alive, @gender, @field, @country, @birth_decade, @active_era, @languages, @public_role, @awards, @hints)
+ON CONFLICT (id) DO UPDATE SET
+    name = excluded.name,
+    aliases = excluded.aliases,
+    alive = excluded.alive,
+    gender = excluded.gender,
+    field = excluded.field,
+    country = excluded.country,
+    birth_decade = excluded.birth_decade,
+    active_era = excluded.active_era,
+    languages = excluded.languages,
+    public_role = excluded.public_role,
+    awards = excluded.awards,
+    hints = excluded.hints;
