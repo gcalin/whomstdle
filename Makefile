@@ -3,6 +3,9 @@
 # Run every check. GitHub runs this same command on each push.
 # Prints only short step names, plus details when something fails.
 check:
+	@echo "==> database"
+	@[ -n "$$DATABASE_URL" ] || { echo "DATABASE_URL is not set (see README: Database)"; exit 1; }
+	@psql "$$DATABASE_URL" -qtAc 'select 1' > /dev/null || { echo "Cannot reach the database at DATABASE_URL (see README: Database)"; exit 1; }
 	@echo "==> format"
 	@out=$$(gofmt -l $$(go list -f '{{.Dir}}' ./...)); \
 		if [ -n "$$out" ]; then echo "Not formatted (fix with: make fmt):"; echo "$$out"; exit 1; fi
