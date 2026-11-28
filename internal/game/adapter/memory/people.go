@@ -10,8 +10,9 @@ var people = []domain.Person{
 		Answers: map[domain.Question]string{
 			domain.Alive: "Yes", domain.Gender: "Man", domain.Field: "Science & tech", domain.Country: "Romania",
 			domain.BirthDecade: "1990s", domain.ActiveEra: "2020s", domain.Languages: "Romanian, English",
-			domain.PublicRole: "No", domain.Awards: "No", domain.Hint: "AI engineer with unpredictable bowel movements",
+			domain.PublicRole: "No", domain.Awards: "No",
 		},
+		Hints: []string{"AI engineer with unpredictable bowel movements"},
 	},
 	{
 		ID:      2,
@@ -20,8 +21,9 @@ var people = []domain.Person{
 		Answers: map[domain.Question]string{
 			domain.Alive: "Yes", domain.Gender: "Man", domain.Field: "Other", domain.Country: "Romania",
 			domain.BirthDecade: "1990s", domain.ActiveEra: "2020s", domain.Languages: "Romanian, English",
-			domain.PublicRole: "No", domain.Awards: "No", domain.Hint: "Communist thought leader and mobile gamer",
+			domain.PublicRole: "No", domain.Awards: "No",
 		},
+		Hints: []string{"Communist thought leader and mobile gamer"},
 	},
 	{
 		ID:   3,
@@ -29,7 +31,8 @@ var people = []domain.Person{
 		Answers: map[domain.Question]string{
 			domain.Alive: "No", domain.Gender: "Man", domain.Field: "Music", domain.Country: "United States",
 			domain.BirthDecade: "1950s", domain.ActiveEra: "1970s, 1980s, 1990s", domain.Languages: "English",
-			domain.PublicRole: "Yes", domain.Awards: "Yes", domain.Hint: "The king of pop",
+			domain.PublicRole: "Yes", domain.Awards: "Yes",
 		},
+		Hints: []string{"Known for a famous dance move", "The king of pop"},
 	},
 }

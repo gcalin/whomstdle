@@ -24,10 +24,12 @@ type playView struct {
 	Summary  string
 	Tried    []app.PersonName
 	Msg      string
-	// Hint is the hint's text once used. Until then HintLock says how many questions are still needed,
-	// e.g. "2 more questions", or is empty when the hint can be used. Both are set only while playing.
-	Hint     string
-	HintLock string
+	// Hints are the hints used so far (all of them when finished). HintsLeft is how many are left.
+	// HintLock says how many questions are still needed before the next hint,
+	// e.g. "2 more questions", or is empty when it can be used. HintLock is set only while playing.
+	Hints     []string
+	HintsLeft int
+	HintLock  string
 	// SecondsLeft is the time until the next puzzle; used only on the result card.
 	SecondsLeft int
 }
@@ -57,12 +59,8 @@ type personData struct {
 }
 
 func newPlayView(b app.Board, msg string) playView {
-	v := playView{Finished: b.Status != domain.Playing, Won: b.Status == domain.Solved, Name: b.Name, Tried: b.Tried, Msg: msg, SecondsLeft: b.SecondsLeft}
+	v := playView{Finished: b.Status != domain.Playing, Won: b.Status == domain.Solved, Name: b.Name, Tried: b.Tried, Msg: msg, SecondsLeft: b.SecondsLeft, Hints: b.Hints, HintsLeft: b.HintsLeft}
 	for _, a := range b.Answers {
-		if a.Question == domain.Hint && !v.Finished {
-			v.Hint = a.Text // shown on the hint line, not in the list
-			continue
-		}
 		v.Answers = append(v.Answers, answerView{ID: a.Question, Question: a.Question.Text(), Answer: a.Text})
 	}
 	if !v.Finished {
@@ -74,8 +72,8 @@ func newPlayView(b app.Board, msg string) playView {
 	}
 	// No score after giving up: giving up at once would score 0, the best score.
 	v.Summary = count(b.Asked, "question", "questions")
-	if b.HintUsed {
-		v.Summary += ", hint +" + strconv.Itoa(domain.HintCost)
+	if b.HintsUsed > 0 {
+		v.Summary += ", " + count(b.HintsUsed, "hint", "hints") + " +" + strconv.Itoa(domain.HintCost*b.HintsUsed)
 	}
 	v.Summary += ", " + count(len(b.Tried), "miss", "misses")
 	if v.Won {

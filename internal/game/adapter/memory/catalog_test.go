@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -41,8 +42,11 @@ func TestSchedule(t *testing.T) {
 // A missing answer would show the player an empty reply, so every person must answer every question.
 func TestEveryPersonAnswersEveryQuestion(t *testing.T) {
 	for _, p := range people {
+		if len(p.Hints) == 0 || slices.Contains(p.Hints, "") {
+			t.Errorf("%s has no hint, or an empty one", p.Name)
+		}
 		for _, q := range domain.Questions {
-			if p.Answer(q) == "" {
+			if q != domain.Hint && p.Answer(q) == "" {
 				t.Errorf("%s has no answer to %q", p.Name, q.Text())
 			}
 		}

@@ -13,7 +13,7 @@ import (
 var ctx = context.Background()
 
 func ask(q domain.Question) func(*domain.Game) error {
-	return func(g *domain.Game) error { g.Ask(q); return nil }
+	return func(g *domain.Game) error { g.Ask(q, 1); return nil }
 }
 
 func TestGetEmpty(t *testing.T) {
@@ -37,7 +37,7 @@ func TestUpdateThenGet(t *testing.T) {
 func TestFailedChangeStoresNothing(t *testing.T) {
 	s := NewGames()
 	boom := errors.New("boom")
-	fail := func(g *domain.Game) error { g.Ask(domain.Gender); return boom }
+	fail := func(g *domain.Game) error { g.Ask(domain.Gender, 1); return boom }
 	if _, err := s.Update(ctx, "a", 1, fail); !errors.Is(err, boom) || s.Len() != 0 {
 		t.Fatalf("a failed change on a new game: err = %v, Len = %d, want boom and 0", err, s.Len())
 	}

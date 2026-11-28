@@ -7,9 +7,9 @@ import (
 
 func TestAsk(t *testing.T) {
 	var g Game
-	g.Ask(Alive)
-	g.Ask(Gender)
-	g.Ask(Alive)
+	g.Ask(Alive, 1)
+	g.Ask(Gender, 1)
+	g.Ask(Alive, 1)
 	if want := []Question{Alive, Gender}; !slices.Equal(g.Asked, want) {
 		t.Errorf("Asked = %v, want %v: a repeated question changes nothing", g.Asked, want)
 	}
@@ -18,16 +18,29 @@ func TestAsk(t *testing.T) {
 func TestAskHintLocked(t *testing.T) {
 	var g Game
 	for _, q := range []Question{Alive, Gender, Field, Country} {
-		g.Ask(q)
+		g.Ask(q, 1)
 	}
-	g.Ask(Hint)
-	if g.HintUsed() || len(g.Asked) != 4 {
+	g.Ask(Hint, 1)
+	if g.HintsUsed() != 0 || len(g.Asked) != 4 {
 		t.Errorf("hint after 4 questions: Asked = %v, want the hint ignored", g.Asked)
 	}
-	g.Ask(BirthDecade)
-	g.Ask(Hint)
-	if !g.HintUsed() || len(g.Asked) != 6 {
+	g.Ask(BirthDecade, 1)
+	g.Ask(Hint, 1)
+	if g.HintsUsed() != 1 || len(g.Asked) != 6 {
 		t.Errorf("hint after 5 questions: Asked = %v, want the hint added", g.Asked)
+	}
+}
+
+func TestAskTwoHints(t *testing.T) {
+	var g Game
+	for _, q := range []Question{Alive, Gender, Field, Country, BirthDecade} {
+		g.Ask(q, 2)
+	}
+	g.Ask(Hint, 2)
+	g.Ask(Hint, 2)
+	g.Ask(Hint, 2)
+	if g.HintsUsed() != 2 || len(g.Asked) != 7 || g.Score() != len(g.Asked)+4 {
+		t.Errorf("Asked = %v, score %d, want 2 hints and score %d", g.Asked, g.Score(), len(g.Asked)+4)
 	}
 }
 
@@ -74,7 +87,7 @@ func TestFinishedGameIgnoresActions(t *testing.T) {
 	for _, s := range []Status{Solved, GaveUp} {
 		before := Game{Asked: []Question{Alive}, Tried: []PersonID{2}, Status: s}
 		for name, act := range map[string]func(*Game){
-			"Ask":         func(g *Game) { g.Ask(Gender) },
+			"Ask":         func(g *Game) { g.Ask(Gender, 1) },
 			"wrong Guess": func(g *Game) { g.Guess(3, 1) },
 			"right Guess": func(g *Game) { g.Guess(1, 1) },
 			"GiveUp":      func(g *Game) { g.GiveUp() },

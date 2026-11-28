@@ -145,8 +145,8 @@ func TestSolve(t *testing.T) {
 			t.Errorf("card is missing %q", want)
 		}
 	}
-	if n := strings.Count(card, "<li data-id="); n != len(domain.Questions) {
-		t.Errorf("card shows %d answers, want all %d", n, len(domain.Questions))
+	if n := strings.Count(card, "<li data-id="); n != len(domain.Questions)-1 {
+		t.Errorf("card shows %d answers, want all but the hint (%d)", n, len(domain.Questions)-1)
 	}
 	for _, gone := range []string{`id="q"`, `id="g"`, "/giveup"} {
 		if strings.Contains(card, gone) {
@@ -174,7 +174,7 @@ func TestHint(t *testing.T) {
 	h := newHandler(dayClock)
 	do := client(h)
 	person := answerPerson(t)
-	hint := person.Answer(domain.Hint)
+	hint := person.Hints[0]
 	if body := do("POST", "/ask/9", p1).Body.String(); strings.Contains(body, hint) {
 		t.Fatalf("the hint asked first should be ignored: %q", body)
 	}
@@ -184,8 +184,32 @@ func TestHint(t *testing.T) {
 	if body := do("POST", "/ask/9", p1).Body.String(); !strings.Contains(body, hint) {
 		t.Fatalf("the hint after 5 questions is missing: %q", body)
 	}
-	if body := do("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "Score 8: 5 questions, hint &#43;3, 0 misses") {
+	if body := do("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "Score 8: 5 questions, 1 hint &#43;3, 0 misses") {
 		t.Errorf("a right guess after the hint: %q", body)
+	}
+}
+
+func TestTwoHints(t *testing.T) {
+	h := newHandler(func() time.Time { return day.Add(24 * time.Hour) }) // puzzle 2: Michael Jackson
+	do := client(h)
+	p2 := url.Values{"puzzle": {"2"}}
+	person, _, err := memory.NewCatalog().PersonFor(context.Background(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"0", "1", "2", "3", "4"} {
+		do("POST", "/ask/"+q, p2)
+	}
+	body := do("POST", "/ask/9", p2).Body.String()
+	if !strings.Contains(body, person.Hints[0]) || strings.Contains(body, person.Hints[1]) || !strings.Contains(body, "Use another hint") {
+		t.Fatalf("after the first hint: %q", body)
+	}
+	body = do("POST", "/ask/9", p2).Body.String()
+	if !strings.Contains(body, person.Hints[1]) || strings.Contains(body, `hx-post="/ask/9"`) {
+		t.Fatalf("after the second hint: %q", body)
+	}
+	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"2"}}).Body.String(); !strings.Contains(body, "Score 11: 5 questions, 2 hints &#43;6, 0 misses") {
+		t.Errorf("a right guess after two hints: %q", body)
 	}
 }
 

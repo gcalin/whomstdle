@@ -8,6 +8,7 @@ type Person struct {
 	Name    string
 	Aliases []string
 	Answers map[Question]string
+	Hints   []string // in the order they are shown
 }
 
 // PersonName is a person without their answers: safe to send to the page.

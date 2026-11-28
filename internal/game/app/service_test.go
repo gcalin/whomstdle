@@ -64,7 +64,7 @@ type fakeCatalog struct {
 }
 
 var people = []domain.Person{
-	{ID: 1, Name: "Zed", Answers: answers("one")},
+	{ID: 1, Name: "Zed", Answers: answers("one"), Hints: []string{"h1", "h2"}},
 	{ID: 2, Name: "Amy", Answers: answers("two")},
 	{ID: 3, Name: "Bob", Answers: answers("three")},
 }
@@ -123,12 +123,12 @@ func TestNameHiddenWhilePlaying(t *testing.T) {
 		}
 	}
 	b, _ := s.Guess(ctx, "a", 1, 1)
-	if b.Name != "Zed" || len(b.Answers) != 10 {
-		t.Errorf("after solving: Name = %q with %d answers, want Zed and 10", b.Name, len(b.Answers))
+	if b.Name != "Zed" || len(b.Answers) != 9 {
+		t.Errorf("after solving: Name = %q with %d answers, want Zed and 9", b.Name, len(b.Answers))
 	}
 	b, _ = s.GiveUp(ctx, "b", 1)
-	if b.Name != "Zed" || len(b.Answers) != 10 {
-		t.Errorf("after giving up: Name = %q with %d answers, want Zed and 10", b.Name, len(b.Answers))
+	if b.Name != "Zed" || len(b.Answers) != 9 {
+		t.Errorf("after giving up: Name = %q with %d answers, want Zed and 9", b.Name, len(b.Answers))
 	}
 }
 
@@ -166,11 +166,11 @@ func TestHintNotCounted(t *testing.T) {
 	at := day1
 	s, _, _ := newService(&at)
 	var b Board
-	for _, q := range []domain.Question{domain.Alive, domain.Gender, domain.Field, domain.Country, domain.BirthDecade, domain.Hint} {
+	for _, q := range []domain.Question{domain.Alive, domain.Gender, domain.Field, domain.Country, domain.BirthDecade, domain.Hint, domain.Hint} {
 		b, _ = s.Ask(ctx, "a", 1, q)
 	}
-	if !b.HintUsed || b.Asked != 5 || len(b.Answers) != 6 {
-		t.Errorf("HintUsed = %v, Asked = %d, %d answers, want true, 5 and 6", b.HintUsed, b.Asked, len(b.Answers))
+	if b.HintsUsed != 2 || b.Asked != 5 || len(b.Answers) != 5 || !slices.Equal(b.Hints, []string{"h1", "h2"}) || b.HintsLeft != 0 {
+		t.Errorf("HintsUsed = %d, Asked = %d, %d answers, hints %v, left %d", b.HintsUsed, b.Asked, len(b.Answers), b.Hints, b.HintsLeft)
 	}
 }
 

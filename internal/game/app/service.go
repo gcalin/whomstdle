@@ -53,7 +53,7 @@ func (s *Service) Ask(ctx context.Context, player domain.PlayerID, p domain.Puzz
 	if err != nil {
 		return Board{}, fmt.Errorf("ask: %w", err)
 	}
-	return s.update(ctx, "ask", player, p, person, func(g *domain.Game) error { g.Ask(q); return nil })
+	return s.update(ctx, "ask", player, p, person, func(g *domain.Game) error { g.Ask(q, len(person.Hints)); return nil })
 }
 
 // Guess records a guess of person id in the player's game for puzzle p and returns the new board.
