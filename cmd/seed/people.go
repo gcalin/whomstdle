@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,25 +15,32 @@ import (
 
 // column is one answer column of the CSV file. If allowed is nil, any text is fine.
 // If list is true, the answer is a list separated by ", " and each item must be allowed.
+// An answer (or list item) may end with a note in brackets, like "Music (classical)": only the part before it is checked.
 type column struct {
 	name     string
 	question domain.Question
-	allowed  []string
+	allowed  func(string) bool
 	list     bool
 }
 
-var yesNo = []string{"Yes", "No"}
+// oneOf allows only the given values.
+func oneOf(values ...string) func(string) bool {
+	return func(s string) bool { return slices.Contains(values, s) }
+}
 
-var decades = []string{"1900s", "1910s", "1920s", "1930s", "1940s", "1950s", "1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s"}
+var yesNo = oneOf("Yes", "No")
+
+// decade allows a decade ("1950s", "350s BC") or an approximate year ("Around 470 BC", "Around 1162").
+var decade = regexp.MustCompile(`^(\d+0s|Around \d+)( BC| AD)?$`).MatchString
 
 // columns are the answer columns, in the order of the CSV file.
 var columns = []column{
 	{"alive", domain.Alive, yesNo, false},
-	{"gender", domain.Gender, []string{"Man", "Woman", "Other"}, false},
-	{"field", domain.Field, []string{"Film & TV", "Music", "Sport", "Politics & leadership", "Science & tech", "Business", "Literature & art", "Other"}, false},
+	{"gender", domain.Gender, oneOf("Man", "Woman", "Other"), false},
+	{"field", domain.Field, nil, false},
 	{"country", domain.Country, nil, false},
-	{"birth_decade", domain.BirthDecade, decades, false},
-	{"active_era", domain.ActiveEra, decades, true},
+	{"birth_decade", domain.BirthDecade, decade, false},
+	{"active_era", domain.ActiveEra, decade, true},
 	{"languages", domain.Languages, nil, false},
 	{"public_role", domain.PublicRole, yesNo, false},
 	{"awards", domain.Awards, yesNo, false},
@@ -164,7 +172,10 @@ func checkAnswer(c column, answer string) error {
 		items = strings.Split(answer, ", ")
 	}
 	for _, item := range items {
-		if !slices.Contains(c.allowed, item) {
+		if base, note, ok := strings.Cut(item, " ("); ok && strings.HasSuffix(note, ")") {
+			item = base
+		}
+		if !c.allowed(item) {
 			return fmt.Errorf("%s has the value %q, which is not allowed", c.name, item)
 		}
 	}

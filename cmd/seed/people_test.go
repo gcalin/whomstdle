@@ -58,6 +58,14 @@ func TestReadPeopleGood(t *testing.T) {
 	}
 }
 
+func TestReadPeopleNotesAndOldDates(t *testing.T) {
+	row := strings.Replace(line(5, "Literature & art (though it was never a career)"), "1950s", "Around 470 BC", 1)
+	row = strings.Replace(row, `"1970s, 1980s"`, `"350s BC, Around 30 AD (some say 33 AD), 1870s"`, 1)
+	if _, err := readPeople(strings.NewReader(head + row)); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestReadPeopleBOM(t *testing.T) {
 	if _, err := readPeople(strings.NewReader("\xef\xbb\xbf" + head + line(-1, ""))); err != nil {
 		t.Error(err)
@@ -82,6 +90,8 @@ func TestReadPeopleProblems(t *testing.T) {
 		{"empty answer", head + line(6, ""), "line 2: country is empty"},
 		{"bad value", head + line(3, "Maybe"), `line 2: alive has the value "Maybe", which is not allowed`},
 		{"bad decade in a list", head + line(8, "1970s, 1985s"), `line 2: active_era has the value "1985s", which is not allowed`},
+		{"note does not hide a bad value", head + line(4, "Robot (x)"), `line 2: gender has the value "Robot", which is not allowed`},
+		{"bad approximate year", head + line(7, "About 470 BC"), `line 2: birth_decade has the value "About 470 BC", which is not allowed`},
 		{"no hint", head + line(12, ""), "line 2: hint is empty"},
 		{"empty hint", head + line(12, "a||b"), "line 2: hint is empty"},
 		{"missing fields", head + "3,Name\n", "line 2: expected 13 fields, found 2"},
