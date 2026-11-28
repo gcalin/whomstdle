@@ -11,6 +11,8 @@ check:
 		if [ -n "$$out" ]; then echo "Not formatted (fix with: make fmt):"; echo "$$out"; exit 1; fi
 	@echo "==> go.mod tidy"
 	@go mod tidy -diff
+	@echo "==> sqlc up to date"
+	@go tool -modfile=tools.mod sqlc diff || { echo "Generated code is out of date (fix with: go tool -modfile=tools.mod sqlc generate)"; exit 1; }
 	@echo "==> lint (includes go vet)"
 	@golangci-lint run ./...
 	@echo "==> test"

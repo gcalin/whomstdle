@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: internal/game/adapter/postgres/migrations
+    queries: internal/game/adapter/postgres/queries.sql
+    gen:
+      go:
+        package: sqlcdb
+        out: internal/game/adapter/postgres/sqlcdb
+        sql_package: pgx/v5
