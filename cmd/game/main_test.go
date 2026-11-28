@@ -12,8 +12,13 @@ import (
 	"time"
 
 	"github.com/gcalin/whomstdle/internal/game/adapter/memory"
+	"github.com/gcalin/whomstdle/internal/game/adapter/postgres"
+	"github.com/gcalin/whomstdle/internal/game/app"
 	"github.com/gcalin/whomstdle/internal/game/domain"
 )
+
+// The Postgres catalog must fit the port.
+var _ app.Catalog = (*postgres.Catalog)(nil)
 
 var day = time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
 

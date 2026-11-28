@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -37,4 +38,49 @@ func (c *Catalog) PersonFor(ctx context.Context, p domain.Puzzle) (domain.Person
 		Answers: answers(row),
 		Hints:   row.Hints,
 	}, true, nil
+}
+
+// Names returns the people with these IDs, without their answers. Unknown IDs are left out.
+func (c *Catalog) Names(ctx context.Context, ids []domain.PersonID) ([]domain.PersonName, error) {
+	// The column is an int32, so a bigger ID cannot belong to anyone. Skip it, do not wrap it.
+	ints := make([]int32, 0, len(ids))
+	for _, id := range ids {
+		if id >= 0 && id <= math.MaxInt32 {
+			ints = append(ints, int32(id))
+		}
+	}
+	if len(ints) == 0 {
+		return nil, nil
+	}
+	rows, err := c.q.Names(ctx, ints)
+	if err != nil {
+		return nil, fmt.Errorf("names: %w", err)
+	}
+	names := make([]domain.PersonName, len(rows))
+	for i, r := range rows {
+		names[i] = domain.PersonName{ID: domain.PersonID(r.ID), Name: r.Name, Aliases: r.Aliases}
+	}
+	return names, nil
+}
+
+// AllNames returns every person without their answers, in any order.
+func (c *Catalog) AllNames(ctx context.Context) ([]domain.PersonName, error) {
+	rows, err := c.q.AllNames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("all names: %w", err)
+	}
+	names := make([]domain.PersonName, len(rows))
+	for i, r := range rows {
+		names[i] = domain.PersonName{ID: domain.PersonID(r.ID), Name: r.Name, Aliases: r.Aliases}
+	}
+	return names, nil
+}
+
+// LastPuzzle returns the highest scheduled puzzle, or 0 when there is none.
+func (c *Catalog) LastPuzzle(ctx context.Context) (domain.Puzzle, error) {
+	n, err := c.q.LastPuzzle(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("last puzzle: %w", err)
+	}
+	return domain.Puzzle(n), nil
 }
