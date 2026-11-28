@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -65,6 +66,18 @@ func New(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("pgtest: migrate: %v", err)
 	}
 	return pool
+}
+
+// URL is the address of the test database behind pool, for code that opens its own connection.
+// It needs DATABASE_URL in the form postgres://..., not the form host=... dbname=...
+func URL(t *testing.T, pool *pgxpool.Pool) string {
+	t.Helper()
+	u, err := url.Parse(pool.Config().ConnString()) // this still names the original database
+	if err != nil {
+		t.Fatalf("pgtest: parse DATABASE_URL: %v", err)
+	}
+	u.Path = "/" + pool.Config().ConnConfig.Database
+	return u.String()
 }
 
 func unreachable(err error) string {
