@@ -140,7 +140,7 @@ func TestNoPuzzleOnHomePage(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	f := &fakeGame{board: app.Board{Status: domain.Solved, Name: "Test Person"}}
-	if body := send(f, "POST", "/giveup", url.Values{"puzzle": {"1"}}).Body.String(); !strings.Contains(body, "It's Test Person.") {
+	if body := send(f, "POST", "/giveup", url.Values{"puzzle": {"1"}}).Body.String(); !strings.Contains(body, "It's Test Person!") {
 		t.Errorf("finished board: %q", body)
 	}
 	f = &fakeGame{board: app.Board{Status: domain.Solved, SecondsLeft: 43200}}
