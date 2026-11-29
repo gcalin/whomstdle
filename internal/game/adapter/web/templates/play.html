@@ -1,29 +1,35 @@
+    <div class="stats">
+      <div data-stat="q"><b>{{.Asked}}</b>Questions</div>
+      <div data-stat="h"><b>{{.HintsUsed}}</b>Hints{{if .HintPoints}} <small>+{{.HintPoints}}</small>{{end}}</div>
+      <div data-stat="m"><b>{{len .Tried}}</b>Misses</div>
+      <div data-stat="s" class="total"><b>{{if .ShowScore}}{{.Score}}{{else}}–{{end}}</b>Score</div>
+    </div>
 {{if .Finished}}
-    <div id="result"><p class="{{if .Won}}ok{{else}}no{{end}}">{{if .Won}}🎉 You got it!{{else}}You gave up.{{end}} It's {{.Name}}!</p></div>
-    <p>{{.Summary}}</p>
-    {{range .Hints}}<p class="hint used">💡 <span><b>Hint:</b> {{.}}</span></p>
-    {{end}}
-    <p id="next" data-left="{{.SecondsLeft}}"></p>
-    <div class="card"><ol id="answers">{{range .Answers}}<li data-id="{{.ID}}"><span>{{.Question}}</span><strong>{{.Answer}}</strong></li>{{end}}</ol></div>
+    <div id="result" class="final {{if .Won}}ok{{else}}no{{end}}">
+      <p class="big">{{if .Won}}🎉 You got it!{{else}}🏳️ You gave up.{{end}}</p>
+      <p>It's <strong>{{.Name}}</strong>!</p>
+      <pre id="share">{{.Share}}</pre>
+      <button type="button" id="copy">📋 Copy result</button>
+      <p id="next" data-left="{{.SecondsLeft}}"></p>
+    </div>
+    <div class="card"><ol id="answers">{{range .Hints}}<li class="clue"><span>💡 Hint</span><strong>{{.}}</strong></li>{{end}}{{range .Answers}}<li data-id="{{.ID}}"><span>{{.Question}}</span><strong>{{.Answer}}</strong></li>{{end}}</ol></div>
 {{else}}
-    <h2><i>1</i> Ask a question</h2>
+    <h2><i>1</i> Ask a question
+      {{if not .HintsLeft}}<button type="button" class="hintbtn tip off" aria-disabled="true" data-tip="No hints left">💡 No hints left</button>
+      {{else if .HintLock}}<button type="button" class="hintbtn tip off" aria-disabled="true" data-tip="Unlocks after {{.HintLock}} · costs {{.HintCost}} points">💡 {{if .Hints}}Use another hint{{else}}Use a hint{{end}}</button>
+      {{else}}<button type="button" class="hintbtn tip" hx-post="/ask/{{.HintID}}" data-tip="A one-sentence clue · costs {{.HintCost}} points · {{.HintsLeft}} left">💡 {{if .Hints}}Use another hint{{else}}Use a hint{{end}} (+{{.HintCost}})</button>
+      {{end}}</h2>
     <div class="search">
       <input id="q" placeholder="Start typing, e.g. “Where are they from?”" autocomplete="off">
       <ul id="qlist"></ul>
     </div>
-    {{range .Hints}}<p class="hint used">💡 <span><b>Hint:</b> {{.}}</span></p>
-    {{end}}
-    {{if .HintsLeft}}{{if .HintLock}}<p class="hint">💡 <span>Stuck? A hint unlocks after {{.HintLock}}. It costs {{.HintCost}} points.</span></p>
-    {{else}}<p class="hint">💡 <span>Stuck? A one-sentence hint is ready.</span> <button type="button" hx-post="/ask/{{.HintID}}">{{if .Hints}}Use another hint{{else}}Use a hint{{end}} (+{{.HintCost}})</button></p>
-    {{end}}{{end}}
     <h2><i>2</i> Make a guess <button type="button" class="quiet" hx-post="/giveup">Give up</button></h2>
     <div class="search">
       <input id="g" placeholder="Start typing a name" autocomplete="off">
       <ul id="glist"></ul>
     </div>
-    <div id="result">{{if .Msg}}<p class="no">{{.Msg}}</p>{{end}}</div>
     <ul id="guesses">{{range .Tried}}<li data-id="{{.ID}}">{{.Name}}</li>{{end}}</ul>
 
     <h2><i>3</i> What you know</h2>
-    <div class="card"><ol id="answers">{{range .Answers}}<li data-id="{{.ID}}"><span>{{.Question}}</span><strong>{{.Answer}}</strong></li>{{end}}</ol></div>
+    <div class="card"><ol id="answers">{{range .Hints}}<li class="clue"><span>💡 Hint</span><strong>{{.}}</strong></li>{{end}}{{range .Answers}}<li data-id="{{.ID}}"><span>{{.Question}}</span><strong>{{.Answer}}</strong></li>{{end}}</ol></div>
 {{end}}

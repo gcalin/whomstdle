@@ -3,6 +3,7 @@ package web
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/gcalin/whomstdle/internal/game/app"
 	"github.com/gcalin/whomstdle/internal/game/domain"
@@ -15,15 +16,13 @@ type pageView struct {
 	Data searchData
 }
 
-// playView is what play.html draws: the whole game area. Msg is shown only while playing.
+// playView is what play.html draws: the whole game area.
 type playView struct {
 	Finished bool
 	Won      bool
 	Name     string
 	Answers  []answerView
-	Summary  string
 	Tried    []app.PersonName
-	Msg      string
 	// Hints are the hints used so far (all of them when finished). HintsLeft is how many are left.
 	// HintLock says how many questions are still needed before the next hint,
 	// e.g. "2 more questions", or is empty when it can be used. HintLock is set only while playing.
@@ -32,6 +31,12 @@ type playView struct {
 	HintLock  string
 	// SecondsLeft is the time until the next puzzle; used only on the result card.
 	SecondsLeft int
+	// The score bar: questions asked (not counting hints), hints used, the points they cost, and the score.
+	// ShowScore is false after giving up: giving up at once would score 0, the best score.
+	Asked, HintsUsed, HintPoints, Score int
+	ShowScore                           bool
+	// Share is the result the player can copy, e.g. to send to friends. Set only when finished.
+	Share string
 }
 
 type answerView struct {
@@ -58,8 +63,10 @@ type personData struct {
 	Aliases []string        `json:"aliases"`
 }
 
-func newPlayView(b app.Board, msg string) playView {
-	v := playView{Finished: b.Status != domain.Playing, Won: b.Status == domain.Solved, Name: b.Name, Tried: b.Tried, Msg: msg, SecondsLeft: b.SecondsLeft, Hints: b.Hints, HintsLeft: b.HintsLeft}
+func newPlayView(b app.Board) playView {
+	v := playView{Finished: b.Status != domain.Playing, Won: b.Status == domain.Solved, Name: b.Name, Tried: b.Tried, SecondsLeft: b.SecondsLeft, Hints: b.Hints, HintsLeft: b.HintsLeft,
+		Asked: b.Asked, HintsUsed: b.HintsUsed, HintPoints: domain.HintCost * b.HintsUsed, Score: b.Score}
+	v.ShowScore = !v.Finished || v.Won
 	for _, a := range b.Answers {
 		v.Answers = append(v.Answers, answerView{ID: a.Question, Question: a.Question.Text(), Answer: a.Text})
 	}
@@ -70,16 +77,31 @@ func newPlayView(b app.Board, msg string) playView {
 		}
 		return v
 	}
-	// No score after giving up: giving up at once would score 0, the best score.
-	v.Summary = count(b.Asked, "question", "questions")
-	if b.HintsUsed > 0 {
-		v.Summary += ", " + count(b.HintsUsed, "hint", "hints") + " +" + strconv.Itoa(domain.HintCost*b.HintsUsed)
-	}
-	v.Summary += ", " + count(len(b.Tried), "miss", "misses")
-	if v.Won {
-		v.Summary = "Score " + strconv.Itoa(b.Score) + ": " + v.Summary
-	}
+	v.Share = shareText(b)
 	return v
+}
+
+// shareText is the result card's copyable text, for example:
+//
+//	Whomstdle #12 🤷‍♂️
+//	9
+//
+//	🟦🟦🟦🟦🟦🟨🟥🟩
+//
+// The second line is the score, or 🏳️ after giving up (no score then).
+// One square per question (blue), hint (yellow) and miss (red); green is the right guess.
+// A white square stands for nothing at all (giving up straight away).
+// It never names the person, so it does not spoil the puzzle.
+func shareText(b app.Board) string {
+	score, last := "🏳️", ""
+	if b.Status == domain.Solved {
+		score, last = strconv.Itoa(b.Score), "🟩"
+	}
+	squares := strings.Repeat("🟦", b.Asked) + strings.Repeat("🟨", b.HintsUsed) + strings.Repeat("🟥", len(b.Tried)) + last
+	if squares == "" {
+		squares = "⬜" // gave up before doing anything
+	}
+	return "Whomstdle #" + strconv.Itoa(int(b.Puzzle)) + " 🤷‍♂️\n" + score + "\n\n" + squares
 }
 
 func newSearchData(c app.Choices) searchData {

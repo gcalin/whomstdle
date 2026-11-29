@@ -7,7 +7,6 @@ import (
 	"html/template"
 	"log"
 	"net/http"
-	"slices"
 	"strconv"
 
 	"github.com/gcalin/whomstdle/internal/game/app"
@@ -62,12 +61,12 @@ func replyError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // replyPlay renders the game area for board b, or the reply for err.
-func replyPlay(w http.ResponseWriter, r *http.Request, b app.Board, err error, msg string) {
+func replyPlay(w http.ResponseWriter, r *http.Request, b app.Board, err error) {
 	if err != nil {
 		replyError(w, r, err)
 		return
 	}
-	render(w, "play.html", newPlayView(b, msg))
+	render(w, "play.html", newPlayView(b))
 }
 
 // NewHandler returns the game's HTTP routes.
@@ -86,7 +85,7 @@ func NewHandler(g Game) http.Handler {
 			replyError(w, r, err)
 			return
 		}
-		render(w, "index.html", pageView{N: b.Puzzle, Play: newPlayView(b, ""), Data: newSearchData(c)})
+		render(w, "index.html", pageView{N: b.Puzzle, Play: newPlayView(b), Data: newSearchData(c)})
 	})
 
 	mux.HandleFunc("POST /ask/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +99,7 @@ func NewHandler(g Game) http.Handler {
 			return
 		}
 		b, err := s.game.Ask(r.Context(), playerID(w, r), p, domain.Question(id))
-		replyPlay(w, r, b, err, "")
+		replyPlay(w, r, b, err)
 	})
 
 	mux.HandleFunc("POST /guess", func(w http.ResponseWriter, r *http.Request) {
@@ -113,18 +112,8 @@ func NewHandler(g Game) http.Handler {
 		if !ok {
 			return
 		}
-		id := domain.PersonID(n)
-		b, err := s.game.Guess(r.Context(), playerID(w, r), p, id)
-		if err != nil {
-			replyError(w, r, err)
-			return
-		}
-		// A right guess or a finished game shows the result card, which has no message.
-		msg := ""
-		if i := slices.IndexFunc(b.Tried, func(t app.PersonName) bool { return t.ID == id }); i >= 0 && b.Status == domain.Playing {
-			msg = b.Tried[i].Name + " is not who I'm thinking of. Try again!"
-		}
-		render(w, "play.html", newPlayView(b, msg))
+		b, err := s.game.Guess(r.Context(), playerID(w, r), p, domain.PersonID(n))
+		replyPlay(w, r, b, err)
 	})
 
 	mux.HandleFunc("POST /giveup", func(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +122,7 @@ func NewHandler(g Game) http.Handler {
 			return
 		}
 		b, err := s.game.GiveUp(r.Context(), playerID(w, r), p)
-		replyPlay(w, r, b, err, "")
+		replyPlay(w, r, b, err)
 	})
 
 	return s

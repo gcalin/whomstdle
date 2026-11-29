@@ -126,7 +126,7 @@ func TestGuess(t *testing.T) {
 	do := client(h)
 	target := strconv.Itoa(int(answerPerson().ID)) // puzzle 1: Taylor Swift, ID 1
 	tried := `<li data-id="3">Michael Jackson</li>`
-	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"1"}}).Body.String(); strings.Contains(body, `class="ok"`) || !strings.Contains(body, tried) {
+	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"1"}}).Body.String(); strings.Contains(body, "You got it!") || !strings.Contains(body, tried) {
 		t.Fatalf("wrong guess: %q", body)
 	}
 	if body := do("POST", "/ask/2", p1).Body.String(); !strings.Contains(body, tried) {
@@ -135,7 +135,7 @@ func TestGuess(t *testing.T) {
 	if body := do("GET", "/", nil).Body.String(); !strings.Contains(body, tried) {
 		t.Fatalf("tried guess lost on reload: %q", body)
 	}
-	if body := do("POST", "/guess", url.Values{"person": {target}, "puzzle": {"1"}}).Body.String(); !strings.Contains(body, `class="ok"`) {
+	if body := do("POST", "/guess", url.Values{"person": {target}, "puzzle": {"1"}}).Body.String(); !strings.Contains(body, "You got it!") {
 		t.Fatalf("correct guess should win: %q", body)
 	}
 	for _, bad := range []string{"abc", "999"} {
@@ -156,7 +156,7 @@ func TestMidnight(t *testing.T) {
 	if body := do("POST", "/ask/1", p1).Body.String(); !strings.Contains(body, alive) {
 		t.Fatalf("the game lost its person or answers after midnight: %q", body)
 	}
-	if body := do("POST", "/guess", url.Values{"person": {"1"}, "puzzle": {"1"}}).Body.String(); !strings.Contains(body, `class="ok"`) {
+	if body := do("POST", "/guess", url.Values{"person": {"1"}, "puzzle": {"1"}}).Body.String(); !strings.Contains(body, "You got it!") {
 		t.Fatalf("puzzle 1's person should still win after midnight: %q", body)
 	}
 
@@ -182,7 +182,7 @@ func TestSolve(t *testing.T) {
 	}
 	do("POST", "/guess", guessForm("3"))
 	card := do("POST", "/guess", guessForm("1")).Body.String()
-	for _, want := range []string{"You got it!", "Taylor Swift", "Score 5: 4 questions, 1 miss"} {
+	for _, want := range []string{"You got it!", "Taylor Swift", "\n5\n\n🟦🟦🟦🟦🟥🟩"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card is missing %q", want)
 		}
@@ -207,7 +207,7 @@ func TestSolve(t *testing.T) {
 		t.Errorf("reload does not show the card: %q", body)
 	}
 	h = newTestHandler(t, dayClock)
-	if body := client(h)("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "Score 0: 0 questions, 0 misses") {
+	if body := client(h)("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "\n0\n\n🟩") {
 		t.Errorf("a right first guess should score 0: %q", body)
 	}
 }
@@ -226,7 +226,7 @@ func TestHint(t *testing.T) {
 	if body := do("POST", "/ask/9", p1).Body.String(); !strings.Contains(body, hint) {
 		t.Fatalf("the hint after 5 questions is missing: %q", body)
 	}
-	if body := do("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "Score 8: 5 questions, 1 hint &#43;3, 0 misses") {
+	if body := do("POST", "/guess", guessForm("1")).Body.String(); !strings.Contains(body, "\n8\n\n🟦🟦🟦🟦🟦🟨🟩") {
 		t.Errorf("a right guess after the hint: %q", body)
 	}
 }
@@ -247,25 +247,25 @@ func TestTwoHints(t *testing.T) {
 	if !strings.Contains(body, person.Hints[1]) || strings.Contains(body, `hx-post="/ask/9"`) {
 		t.Fatalf("after the second hint: %q", body)
 	}
-	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"2"}}).Body.String(); !strings.Contains(body, "Score 11: 5 questions, 2 hints &#43;6, 0 misses") {
+	if body := do("POST", "/guess", url.Values{"person": {"3"}, "puzzle": {"2"}}).Body.String(); !strings.Contains(body, "\n11\n\n🟦🟦🟦🟦🟦🟨🟨🟩") {
 		t.Errorf("a right guess after two hints: %q", body)
 	}
 }
 
 func TestGiveUp(t *testing.T) {
 	h := newTestHandler(t, dayClock)
-	if body := client(h)("POST", "/giveup", p1).Body.String(); !strings.Contains(body, "You gave up.") || !strings.Contains(body, "0 questions, 0 misses") {
+	if body := client(h)("POST", "/giveup", p1).Body.String(); !strings.Contains(body, "You gave up.") || !strings.Contains(body, "\n🏳️\n\n⬜") {
 		t.Errorf("give up as the first action: %q", body)
 	}
 	do := client(h)
 	do("POST", "/ask/1", p1)
 	card := do("POST", "/giveup", p1).Body.String()
-	for _, want := range []string{"You gave up.", "Taylor Swift", "1 question, 0 misses"} {
+	for _, want := range []string{"You gave up.", "Taylor Swift", "\n🏳️\n\n🟦"} {
 		if !strings.Contains(card, want) {
 			t.Errorf("card is missing %q", want)
 		}
 	}
-	if strings.Contains(card, "Score") || strings.Contains(card, "You got it!") {
+	if strings.Contains(card, "🎉") || strings.Contains(card, "You got it!") {
 		t.Errorf("a give up has no score and is not a win: %q", card)
 	}
 	if body := do("POST", "/guess", guessForm("1")).Body.String(); body != card {
