@@ -1,5 +1,5 @@
 {{if .Finished}}
-    <div id="result"><p class="{{if .Won}}ok{{else}}no{{end}}">{{if .Won}}🎉 You got it!{{else}}You gave up.{{end}} It's {{.Name}}.</p></div>
+    <div id="result"><p class="{{if .Won}}ok{{else}}no{{end}}">{{if .Won}}🎉 You got it!{{else}}You gave up.{{end}} It's {{.Name}}!</p></div>
     <p>{{.Summary}}</p>
     {{range .Hints}}<p class="hint used">💡 <span><b>Hint:</b> {{.}}</span></p>
     {{end}}
